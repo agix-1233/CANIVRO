@@ -29,11 +29,11 @@ jobs:
       - name: Package Canivro
         shell: pwsh
         run: |
-          pyinstaller --clean --noconfirm --name Canivro --collect-submodules reportlab.graphics.barcode --collect-submodules arabic_reshaper --collect-submodules bidi --icon legacy-launcher/src/Canivro.Workspace/Assets/canivro.ico --add-data "canivro/static:canivro/static" --add-data "canivro/templates:canivro/templates" --add-data "canivro/schema.sql:canivro" run_canivro.py
+          pyinstaller --clean --noconfirm --name Canivro --windowed --collect-all pypdfium2 --collect-all pypdfium2_raw --collect-submodules reportlab.graphics.barcode --collect-submodules arabic_reshaper --collect-submodules bidi --icon legacy-launcher/src/Canivro.Workspace/Assets/canivro.ico --add-data "canivro/static:canivro/static" --add-data "canivro/templates:canivro/templates" --add-data "canivro/schema.sql:canivro" run_desktop.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sample = Join-Path $env:RUNNER_TEMP "canivro-package-smoke"
-          dist/Canivro/Canivro.exe --data $sample --backup-now
-          if ($LASTEXITCODE -ne 0 -or !(Get-ChildItem (Join-Path $sample 'backups') -Filter '*.sqlite3')) { throw 'Canivro backup smoke test failed' }
+          $proc = Start-Process -FilePath dist/Canivro/Canivro.exe -ArgumentList @('--data', ('"' + $sample + '"'), '--self-test') -Wait -PassThru
+          if ($proc.ExitCode -ne 0 -or !(Get-ChildItem (Join-Path $sample 'backups') -Filter '*.sqlite3')) { throw 'Canivro backup smoke test failed' }
           $reader = Join-Path $PWD 'dist/Canivro/access-reader'
           New-Item -ItemType Directory -Force $reader, 'build/reader' | Out-Null
           $maven = 'https://repo.maven.apache.org/maven2'

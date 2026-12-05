@@ -1,3 +1,24 @@
+# CANIVRO Wholesale — native desktop preview
+
+Windows: extract the entire release ZIP and double-click **Canivro.exe**. The desktop application uses native Windows controls and does not start a browser or network listener. On the first launch, create an administrator (ALI is prefilled). Passwords must be at least 12 characters; use Show password if needed.
+
+The existing database location is unchanged: %LOCALAPPDATA%\\Canivro. Keep a verified backup before upgrading. Do not point a preview release at production data until it passes your workstation acceptance tests. The desktop app reuses the current accounting, import, permissions and PDF generation functions in-process.
+
+The desktop preview provides stock, contacts, documents, reports, label printing, archive import, administration and backups. It is not a claim of full legacy Access parity. The original invoice margins and barcode profiles remain in the existing PDF generators. Compare printouts on the original printer at actual size. Historical journals, exchange rates, statutory reports and legacy-specific workflow parity still need reconciliation.
+
+Run from source using Python 3.12:
+```
+python -m pip install -r requirements.txt
+python run_desktop.py
+python -m unittest discover -s tests -v
+```
+
+The previous browser/server source remains available for development and LAN testing via run_canivro.py, but it is not the default Windows desktop application.
+
+See docs/access-baseline.md, docs/legacy-object-map.md, docs/barcode-printing.md and docs/rollout-and-parity.md for the original Taleb preservation and acceptance criteria.
+
+## Previous release documentation
+
 # Canivro Wholesale
 
 Canivro is standalone wholesale software with its own application accounts and database. One computer runs the application and keeps the database. Staff on that computer or another workstation use Canivro in a web browser.

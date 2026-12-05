@@ -3,3 +3,6 @@ waitress==3.0.2
 reportlab==4.4.4
 arabic-reshaper==3.0.0
 python-bidi==0.4.2
+pypdfium2==4.30.0
+Pillow==11.3.0
+pywin32==311; sys_platform == 'win32'
