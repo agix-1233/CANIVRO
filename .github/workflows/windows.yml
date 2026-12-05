@@ -24,7 +24,7 @@ jobs:
       - name: Package Canivro
         shell: pwsh
         run: |
-          pyinstaller --clean --noconfirm --name Canivro --icon legacy-launcher/src/Canivro.Workspace/Assets/canivro.ico --add-data "canivro/static:canivro/static" --add-data "canivro/templates:canivro/templates" --add-data "canivro/schema.sql:canivro" run_canivro.py
+          pyinstaller --clean --noconfirm --name Canivro --collect-submodules reportlab.graphics.barcode --icon legacy-launcher/src/Canivro.Workspace/Assets/canivro.ico --add-data "canivro/static:canivro/static" --add-data "canivro/templates:canivro/templates" --add-data "canivro/schema.sql:canivro" run_canivro.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sample = Join-Path $env:RUNNER_TEMP "canivro-package-smoke"
           dist/Canivro/Canivro.exe --data $sample --backup-now
