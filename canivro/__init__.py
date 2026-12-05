@@ -1,4 +1,7 @@
 import functools
+from io import BytesIO
+import json
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import secrets
 import sqlite3
@@ -7,6 +10,8 @@ from flask import Flask, abort, g, jsonify, render_template, request, send_file,
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import Store, audit, rows
+from . import legacy
+from .reports import business_report, document_report
 from .operations import CURRENCIES, day, integer, money, post, word
 from .printing import labels
 
@@ -16,7 +21,7 @@ ROLES = ("admin","stock","accounts")
 def create_app(data_dir, secure=False, demo=False):
     app = Flask(__name__)
     root = Path(data_dir)
-    app.config.update(MAX_CONTENT_LENGTH=2_000_000, SESSION_COOKIE_SECURE=secure,
+    app.config.update(MAX_CONTENT_LENGTH=32_000_000, SESSION_COOKIE_SECURE=secure,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict")
     store = Store(root/"canivro.sqlite3")
     store.initialize()
@@ -135,7 +140,7 @@ def create_app(data_dir, secure=False, demo=False):
               FROM items i LEFT JOIN categories c ON c.id=i.category_id ORDER BY i.design,i.color,i.size"""),
               locations=rows(db,"SELECT * FROM locations ORDER BY name"),
               categories=rows(db,"SELECT * FROM categories ORDER BY name"),
-              levels=rows(db,"SELECT * FROM balances"))
+              levels=rows(db,"SELECT * FROM balances"),aliases=rows(db,"SELECT * FROM barcode_aliases"))
 
     @app.post("/api/items")
     @access("admin","stock")
@@ -233,10 +238,116 @@ def create_app(data_dir, secure=False, demo=False):
     @access("admin","accounts")
     def ledger():
         where,args=document_filter()
+        if request.args.get("contact"):
+            where += " AND d.party_id=?"
+            args.append(integer(request.args["contact"],maximum=2_000_000_000))
         with store.connect() as db:
-            return jsonify(rows(db,f"""SELECT d.business_date,d.id,d.currency,c.code,c.name,p.name AS party,j.debit,j.credit
+            return jsonify(rows(db,f"""SELECT d.business_date,d.id,d.currency,d.party_id,c.code,c.name,p.name AS party,j.debit,j.credit
                 FROM journal j JOIN documents d ON d.id=j.document_id JOIN chart c ON c.code=j.account
                 LEFT JOIN parties p ON p.id=d.party_id WHERE {where} ORDER BY d.business_date,d.id,j.id""",args))
+
+    def pdf_response(stream,filename):
+        return send_file(stream,mimetype="application/pdf",download_name=filename)
+
+    @app.get("/api/reports/pdf")
+    @access()
+    def preview_report():
+        kind=request.args.get("type")
+        layout=request.args.get("layout","auto")
+        if layout not in ("auto","portrait","landscape"):
+            raise ValueError("Choose a valid page layout.")
+        if kind=="stock":
+            data=catalog().get_json()
+            description="Current quantities by variant and location"
+        elif kind in ("documents","journal","trial","statement"):
+            data=(documents() if kind=="documents" else ledger()).get_json()
+            start,end=request.args.get("from"),request.args.get("to")
+            description=f"{start or 'Beginning'} to {end or 'latest'}" if start or end else "All recorded dates"
+        else:
+            raise ValueError("Choose a report.")
+        return pdf_response(business_report(kind,data,description,layout),f"canivro-{kind}.pdf")
+
+    @app.get("/api/documents/<int:ident>/pdf")
+    @access()
+    def preview_document(ident):
+        layout=request.args.get("layout","auto")
+        if layout not in ("auto","portrait","landscape"):
+            raise ValueError("Choose a valid page layout.")
+        return pdf_response(document_report(details(ident).get_json(),layout),f"canivro-document-{ident}.pdf")
+
+    @app.get("/api/access")
+    @access("admin")
+    def access_archive():
+        with store.connect() as db:
+            source=db.execute("SELECT filename,fingerprint,imported,summary FROM access_source").fetchone()
+            return jsonify(source=dict(source) if source else None,
+                           tables=rows(db,"SELECT name,row_count FROM access_tables ORDER BY name"))
+
+    @app.get("/api/access/table")
+    @access("admin")
+    def access_table():
+        with store.connect() as db:
+            record=db.execute("SELECT columns,records FROM access_tables WHERE name=?",(request.args.get("table"),)).fetchone()
+        if not record:
+            abort(404)
+        return jsonify(columns=json.loads(record["columns"]),rows=json.loads(record["records"]))
+
+    @app.get("/api/access/original")
+    @access("admin")
+    def access_original():
+        with store.connect() as db:
+            table=db.execute("SELECT filename,data FROM access_source").fetchone()
+        if not table:
+            abort(404)
+        return send_file(BytesIO(table["data"]),as_attachment=True,download_name=table["filename"])
+
+    @app.post("/api/access/import")
+    @access("admin")
+    def access_import():
+        if demo:
+            raise PermissionError("Import is available in your local Windows installation.")
+        upload=request.files.get("database")
+        filename=Path(str(upload.filename if upload else "").replace("\\","/")).name
+        if not upload or Path(filename).suffix.lower()!=".mdb":
+            raise ValueError("Choose your Taleb data back end (.mdb).")
+        with TemporaryDirectory(prefix="canivro-access-") as scratch:
+            path=Path(scratch)/"source.mdb"
+            upload.save(path)
+            data=path.read_bytes()
+            tables=legacy.read_access(path)
+        mapped=None
+        problem=None
+        try:
+            mapped=legacy.opening(tables)
+        except (ValueError,KeyError,TypeError):
+            problem="This snapshot needs reconciliation before it can post opening stock. The original tables can still be preserved."
+        review=legacy.summary(tables,data,mapped,problem)
+        action=request.form.get("action")
+        if action=="review":
+            return jsonify(review)
+        if action not in ("opening","archive") or request.form.get("fingerprint")!=review["sha256"]:
+            raise ValueError("Review the selected database before importing.")
+        if action=="opening" and not mapped:
+            raise ValueError(problem)
+        with store.connect(write=True) as db:
+            legacy.save(db,g.user,filename,data,tables,review,mapped if action=="opening" else None)
+        return jsonify(review)
+
+    @app.get("/api/access/labels")
+    @access("admin","stock")
+    def access_labels():
+        profile=request.args.get("profile","four")
+        sources={"three":"TBarcod","four":"TBarcod4","group":"TDesignGrouplabel"}
+        if profile not in sources:
+            raise ValueError("Choose a saved Access label format.")
+        name=sources[profile]
+        with store.connect() as db:
+            result=db.execute("SELECT columns,records FROM access_tables WHERE name=?",(name,)).fetchone()
+        if not result:
+            abort(404)
+        table={name:{"columns":json.loads(result["columns"]),"rows":json.loads(result["records"])}}
+        batch=legacy.saved_labels(table,profile,request.args.get("group_page") or None)
+        return pdf_response(labels(batch,profile,request.args.get("height")),f"canivro-legacy-{profile}.pdf")
 
     @app.post("/api/labels")
     @access("admin","stock")
@@ -253,8 +364,7 @@ def create_app(data_dir, secure=False, demo=False):
                 if not item:
                     abort(404)
                 batch.extend([item]*quantity)
-        return send_file(labels(batch,data.get("profile"),data.get("height")),mimetype="application/pdf",
-                         download_name="canivro-labels.pdf")
+        return pdf_response(labels(batch,data.get("profile"),data.get("height")),"canivro-labels.pdf")
 
     @app.post("/api/setup")
     @access("admin")

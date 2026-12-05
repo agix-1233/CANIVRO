@@ -18,7 +18,7 @@ const menu=[
   ['reports','▥','Reports'],['labels','▥','Barcode labels'],['admin','⊙','Administration']
 ];
 let csrf,user,page='overview', catalog={}, accounts={}, docs=[], ledger=[], admin={}, generation=0;
-let timeout;
+let timeout, previewUrl;
 const content=$('#content');
 const dialog=$('#dialog');
 
@@ -107,7 +107,7 @@ function render(){
     const today=docs.filter(d=>d.business_date===localDate());
     const byCurrency=Object.entries(today.filter(d=>d.kind==='sale').reduce((totals,d)=>{totals[d.currency]=(totals[d.currency]||0)+d.total;return totals;},{}));
     const stat=(icon,label,total)=>`<div class="stat"><span class="symbol">${icon}</span><small>${text(label)}</small><strong>${text(total)}</strong></div>`;
-    content.innerHTML=heading('Overview','See today’s activity and current stock.',(canStock()?btn('Receive stock','post:receipt'):'')+(canAccount()?btn('New sale','post:sale',true):''))+
+    content.innerHTML=heading('Overview','See today’s activity and current stock.',(user.role==='admin'&&!catalog.items.length?btn('Import Access data','access-import'):'')+(canStock()?btn('Receive stock','post:receipt'):'')+(canAccount()?btn('New sale','post:sale',true):''))+
       `<div class="grid">${stat('▦','Units in stock',number(units))}${stat('◈','Active variants',number(catalog.items.length))}${stat('▤','Documents today',number(today.length))}${canAccount()?stat('$','Sales today',byCurrency.length?byCurrency.map(([c,v])=>amount(v,c)).join(' · '):'—'):''}</div>`+
       panel('<h2>Recent activity</h2>'+documentTable(docs.slice(0,8)));
   }
@@ -142,15 +142,23 @@ function render(){
   }
   if(page==='reports')renderReports();
   if(page==='labels'){
-    content.innerHTML=heading('Barcode labels','Print A4 single- or four-across sheets. Use Actual size in your print dialog.')+
-      panel(`<form id="label-form"><div class="formgrid">${select('Layout','profile',[['four','Four across'],['single','Single column']])}${field('Copies per variant','copies',1,'number')}${field('Row height (mm)','height',26,'number')}</div><button class="primary">Download label PDF</button><p class="error inline"></p></form>
+    content.innerHTML=heading('Barcode labels','Print the archived A4 three- or four-across layouts. Use Actual size in your print dialog.')+
+      panel(`<form id="label-form"><div class="formgrid">${select('Layout','profile',[['four','Legacy four across'],['three','Legacy three across']])}${field('Copies per variant','copies',1,'number')}${field('Override row height (mm)','height','','number',false)}</div><button class="primary">Print preview</button><p class="error inline"></p></form>
       <div class="toolbar"><input id="label-search" placeholder="Find a variant or scan a barcode" aria-label="Filter barcode labels"></div><div id="label-items"></div>`);
+    content.insertAdjacentHTML('beforeend',panel(`<h2>Archived label batches</h2>
+      <form id="saved-labels"><div class="formgrid">${select('Saved label format','profile',[['three','Original three across'],['four','Original four across'],['group','Design group labels']])}
+      ${field('Group page (optional)','group_page','','number',false)}${field('Override row height (mm)','height','','number',false)}</div>
+      <button>Preview saved batch</button><p class="error inline"></p></form>`));
+    submit($('#saved-labels'),async form=>{
+      const blob=await api('/api/access/labels?'+new URLSearchParams(values(form)),undefined,true);
+      showPdf(blob,'Saved Access label batch','canivro-legacy-labels.pdf');
+    });
     $('#label-items').innerHTML=table(['Print','Design','SKU','Size','Barcode'],catalog.items.filter(i=>i.barcode).map(i=>[
       `<input type="checkbox" value="${i.id}" aria-label="Print label for ${text(i.sku)}">`,text(i.design),text(i.sku),text(i.size),text(i.barcode)]),'Add barcodes to your variants before printing.');
     $('#label-search').addEventListener('input',event=>$$('#label-items tbody tr').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(event.target.value.toLowerCase())));
     submit($('#label-form'),async form=>{
       const blob=await api('/api/labels',{...values(form),items:$$('#label-items input:checked').map(i=>i.value)},true);
-      download(blob,'canivro-labels.pdf');
+      showPdf(blob,'Barcode labels','canivro-labels.pdf');
     });
   }
   if(page==='admin'){
@@ -159,6 +167,7 @@ function render(){
       ${panel('<h3>Catalog setup</h3>'+adminForm('categories',field('Category','name'),'Add category')+adminForm('locations',field('Location','name'),'Add location'))}
       ${panel('<h3>Ledger setup</h3>'+adminForm('chart',field('Account code','code')+field('Ledger account','name'),'Add account'))}</div>`+
       panel('<h2>Staff access</h2>'+table(['Username','Role','Status',''],admin.users.map(u=>[text(u.username),text(u.role),pill(u.active?'Active':'Disabled'),u.active&&u.id!==user.id?btn('Disable','disable:'+u.id):''])))+
+      panel('<h2>Taleb Access data</h2><div class="toolbar">'+btn('Import Access database','access-import')+btn('Browse archived tables','access-open')+'</div>')+
       panel('<h2>Verified backups</h2>'+table(['Archive'],admin.backups.map(b=>[text(b)])))+
       panel('<h2>Audit history</h2>'+table(['Action','Staff','Reference','Time (UTC)'],admin.audit.map(a=>[text(a.action),text(a.username),text(a.detail),text(a.created)])));
     $$('form[data-kind]',content).forEach(f=>submit(f,async form=>{await api('/api/setup',{...values(form),kind:form.dataset.kind});toast('Changes saved.');await navigate('admin');}));
@@ -166,15 +175,18 @@ function render(){
 }
 function adminForm(kind,fields,label){return `<form data-kind="${kind}" class="rows">${fields}<button>${label}</button><p class="error inline"></p></form>`;}
 function renderReports(){
-  content.innerHTML=heading('Reports','Review stock levels, document activity and the accounting ledger.',btn('Print report','print'))+
+  content.innerHTML=heading('Reports','Review stock levels, document activity and the accounting ledger.')+
     panel(`<form id="report-filter" class="actions no-print">${field('From','from','','date',false)}${field('To','to','','date',false)}
       ${canAccount()?select('Report','report',[['journal','Journal'],['trial','Trial balance'],['statement','Contact statement'],['documents','Documents'],['stock','Stock on hand']]):select('Report','report',[['stock','Stock on hand'],['documents','Stock documents']])}
-      <button>Apply filters</button><button type="button" id="report-export">Export CSV</button><p class="error inline"></p></form><div id="report-sheet"></div>`);
+
+      ${canAccount()?select('Contact','contact',names(accounts.parties),'','All contacts'):''}
+      ${select('Paper','layout',[['auto','Automatic'],['portrait','A4 portrait'],['landscape','A4 landscape']])}
+      <button>Apply filters</button><button type="button" id="report-pdf">Print preview</button><button type="button" id="report-export">Export CSV</button><p class="error inline"></p></form><div id="report-sheet"></div>`);
   let exported=[];
   const form=$('#report-filter');
   const report=async filters=>{
     const sheet=$('#report-sheet');
-    const query=new URLSearchParams({from:filters.from||'',to:filters.to||''});
+    const query=new URLSearchParams({from:filters.from||'',to:filters.to||'',contact:filters.contact||''});
     let headers, records;
     if(filters.report==='stock'){
       headers=['SKU','Design','Color','Size','Location','Units'];
@@ -183,7 +195,7 @@ function renderReports(){
       headers=['Document','Type','Date','Contact','Currency','Total'];
       records=(await api('/api/documents?'+query)).map(d=>[d.id,dt(d.kind),d.business_date,d.party,d.currency,(d.total/100).toFixed(2)]);
     }else {
-      const entries=filters.from||filters.to?await api('/api/ledger?'+query):ledger;
+      const entries=filters.from||filters.to||filters.contact?await api('/api/ledger?'+query):ledger;
       if(filters.report==='trial'){
         const totals=new Map();
         entries.forEach(j=>{const key=j.code+' '+j.currency;const v=totals.get(key)||[j.code,j.name,j.currency,0,0];v[3]+=j.debit;v[4]+=j.credit;totals.set(key,v);});
@@ -200,10 +212,92 @@ function renderReports(){
   };
   submit(form,f=>report(values(f)));
   report(values(form)).catch(error=>toast(error.message));
-  $('#report-export').addEventListener('click',()=>{
-    const csv=exported.map(row=>row.map(value=>{const cell=String(value??'');return '"'+(/^[=+@\t\r]|^-[^0-9]/.test(cell)?"'":'')+cell.replaceAll('"','""')+'"';}).join(',')).join('\r\n');
-    download(new Blob(['\uFEFF',csv],{type:'text/csv'}),'canivro-report.csv');
+  $('#report-export').addEventListener('click',()=>exportCsv(exported,'canivro-report.csv'));
+  $('#report-pdf').addEventListener('click',async ()=>{
+    try {
+      const query=values(form);
+      const blob=await api('/api/reports/pdf?'+new URLSearchParams({...query,type:query.report}),undefined,true);
+      showPdf(blob,'Report print preview','canivro-report.pdf');
+    } catch(error){$('.inline',form).textContent=error.message;}
   });
+}
+function exportCsv(data,name){
+  const csv=data.map(row=>row.map(value=>{
+    const cell=typeof value==='object'&&value!==null?JSON.stringify(value):String(value??'');
+    const prefix=/^[=+@-]/.test(cell.trimStart())&&!/^-?\d+(\.\d+)?$/.test(cell)?"'":'';
+    return '"'+prefix+cell.replaceAll('"','""')+'"';
+  }).join(',')).join('\r\n');
+  download(new Blob(['\uFEFF',csv],{type:'text/csv'}),name);
+}
+function showPdf(blob,title,name){
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  previewUrl=URL.createObjectURL(blob);
+  modal(title,`<div class="preview-bar"><small>Use Actual size for labels. The PDF viewer includes print and zoom controls.</small>
+      <a class="link-button" href="${previewUrl}" target="_blank" rel="noopener">Open PDF / Print</a>
+      <a class="link-button" href="${previewUrl}" download="${text(name)}">Save PDF</a></div>
+      <iframe class="pdf-preview" title="${text(title)}" src="${previewUrl}"></iframe>`);
+}
+dialog.addEventListener('close',()=>{
+  if(previewUrl){const previous=previewUrl;previewUrl=null;setTimeout(()=>URL.revokeObjectURL(previous),30000);}
+});
+async function importAccess(){
+  modal('Import Taleb Access data',`<form id="access-import-form" class="rows">
+    <p>Choose the data back end from your extracted Taleb archive, typically EstTaleb26T.mdb.</p>
+    <label>Access data file <input type="file" name="database" accept=".mdb" required></label>
+    <button class="primary">Review database</button><div id="access-review"></div><p class="error inline"></p>
+  </form>`);
+  const form=$('#access-import-form'), area=$('#access-review');
+  let fingerprint='';
+  async function upload(action){
+    const body=new FormData(form);
+    body.append('action',action);body.append('fingerprint',fingerprint);
+    const response=await fetch('/api/access/import',{method:'POST',headers:{'X-CSRF-Token':csrf},body});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error);
+    return result;
+  }
+  form.querySelector('input').addEventListener('change',()=>{fingerprint='';area.replaceChildren();});
+  submit(form,async ()=>{
+    const result=await upload('review');
+    const r=result.sha256?result:result.review;
+    fingerprint=r.sha256;
+    area.innerHTML=`<h3>Import review</h3><p>${number(r.tables)} tables · ${number(r.rows)} source rows</p>
+      ${r.opening_error?`<p class="error">${text(r.opening_error)}</p>`:`<p>${number(r.variants)} variants · ${number(r.contacts)} contacts · ${number(r.units)} opening units</p>
+       <p>Opening stock posts to Main warehouse. Original accounting entries remain in the read-only archive.</p>
+       <button type="button" data-mode="opening" class="primary">Import opening data</button>`}
+      <button type="button" data-mode="archive">Keep archive only</button>`;
+    $$('[data-mode]',area).forEach(button=>button.addEventListener('click',async ()=>{
+      const controls=$$('button',form);
+      controls.forEach(control=>control.disabled=true);
+      try{await upload(button.dataset.mode);dialog.close();toast('Access data preserved.');await navigate('admin');}
+      catch(error){$('.inline',form).textContent=error.message;controls.forEach(control=>control.disabled=false);}
+    }));
+  });
+}
+async function browseAccess(){
+  const result=await api('/api/access');
+  if(!result.source){modal('Archived Access data','<p>Choose Import Access database to preserve your Taleb back end and browse its tables.</p>');return;}
+  modal('Archived Access data',`<div class="compound"><p>${text(result.source.filename)} · ${text(result.source.imported)} UTC</p><a href="/api/access/original">Download original MDB</a></div>
+    <div class="formgrid">${select('Source table','source_table',result.tables.map(t=>[t.name,t.name+' · '+t.row_count+' rows']))}
+    <label>Search rows<input id="archive-search"></label><div><button id="archive-export" type="button">Export table CSV</button></div></div><div id="archive-rows" class="archive-grid"></div>`);
+  const picker=$('[name=source_table]',dialog);
+  let displayed,current,ticket=0;
+  const render=()=>{
+    const query=$('#archive-search',dialog).value.toLowerCase();
+    const stringify=v=>typeof v==='object'&&v!==null?JSON.stringify(v):String(v??'');
+    displayed=current.rows.filter(row=>row.some(value=>stringify(value).toLowerCase().includes(query)));
+    $('#archive-rows',dialog).innerHTML=table(current.columns,displayed.slice(0,200).map(row=>row.map(v=>text(stringify(v)))))+
+       (displayed.length>200?`<p>Showing 200 of ${number(displayed.length)} rows. CSV includes all matching rows.</p>`:'');
+  };
+  async function choose(){
+    const attempt=++ticket;
+    const data=await api('/api/access/table?'+new URLSearchParams({table:picker.value}));
+    if(attempt===ticket&&picker.isConnected){current=data;render();}
+  }
+  picker.addEventListener('change',()=>choose().catch(error=>toast(error.message)));
+  $('#archive-search',dialog).addEventListener('input',()=>current&&render());
+  $('#archive-export',dialog).addEventListener('click',()=>current&&exportCsv([current.columns,...displayed],picker.value+'.csv'));
+  await choose();
 }
 function download(blob,name){
   const object=URL.createObjectURL(blob);
@@ -299,7 +393,8 @@ function editDocument(kind,cheque){
       const scan=()=>{
         const field=$('[name=scan]',form), q=field.value.toLowerCase().trim();
         if(!q)return;
-        const matches=catalog.items.filter(i=>i.barcode.toLowerCase()===q||i.sku.toLowerCase()===q);
+        const aliases=new Set((catalog.aliases||[]).filter(a=>a.barcode.toLowerCase()===q).map(a=>a.item_id));
+        const matches=catalog.items.filter(i=>aliases.has(i.id)||i.barcode.toLowerCase()===q||i.sku.toLowerCase()===q);
         $('#matched').replaceChildren();
         if(matches.length===1){line(matches[0].id);field.value='';}
         else if(matches.length){
@@ -341,15 +436,15 @@ async function detail(id){
     ${d.address?`<p>${text(d.address)}</p>`:''}${d.memo?`<p>${text(d.memo)}</p>`:''}
     ${rows.length?table(['SKU','Item','Units','Unit price','Total'],rows):''}${financial?`<h3>Total ${text(amount(d.total,d.currency))}</h3>`:''}
     ${info.journal.length?table(['Ledger account','Debit','Credit'],info.journal.map(j=>[text(j.name),text(amount(j.debit,d.currency)),text(amount(j.credit,d.currency))])):''}</div>`;
-  modal(title,markup+btn('Print document','print-document',true));
-  $('[data-action=print-document]',dialog).addEventListener('click',()=>{
-    const print=window.open('','_blank','popup');
-    if(!print){toast('Allow pop-ups to print the document.');return;}
-    print.document.open();
-    print.document.write(`<!doctype html><html><head><title>${text(title)}</title><link rel="stylesheet" href="/static/app.css"></head><body style="padding:32px;background:white"><h2>CANIVRO</h2><h1>${text(title)}</h1>${markup}</body></html>`);
-    print.document.close();print.addEventListener('load',()=>print.print(),{once:true});
+  modal(title,markup+btn('Print preview','print-document',true));
+  $('[data-action=print-document]',dialog).addEventListener('click',async ()=>{
+    try{
+      const blob=await api('/api/documents/'+id+'/pdf',undefined,true);
+      showPdf(blob,title,'canivro-document-'+id+'.pdf');
+    }catch(error){toast(error.message);}
   });
 }
+
 document.addEventListener('click',async event=>{
   const control=event.target.closest('button[data-action]');
   if(!control)return;
@@ -361,7 +456,9 @@ document.addEventListener('click',async event=>{
     if(type==='cheque')editDocument(id,extra);
     if(type==='document')await detail(id);
     if(type==='close')dialog.close();
-    if(type==='print')window.print();
+    if(type==='print')$('#report-pdf')?.click();
+    if(type==='access-import')await importAccess();
+    if(type==='access-open')await browseAccess();
     if(type==='backup'){control.disabled=true;try{const result=await api('/api/backup',{});toast('Verified backup '+result.file);await navigate('admin');}finally{control.disabled=false;}}
     if(type==='disable'&&window.confirm('Disable this staff account?')){await api('/api/setup',{kind:'disable',user:id});await navigate('admin');}
   }catch(error){toast(error.message);}

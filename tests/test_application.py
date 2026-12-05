@@ -1,5 +1,7 @@
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
+from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from uuid import uuid4
@@ -8,6 +10,7 @@ import sqlite3
 from canivro import create_app
 from canivro.__main__ import demo_data
 from canivro.import_csv import load
+from canivro.printing import PROFILES
 
 
 class ApplicationTests(TestCase):
@@ -95,3 +98,45 @@ class ApplicationTests(TestCase):
         with store.connect() as db:
             self.assertEqual(db.execute("SELECT barcode FROM items").fetchone()[0],"001234")
             self.assertEqual(db.execute("SELECT qty FROM balances").fetchone()[0],12)
+
+    def test_document_pdf_report_and_recovered_margins(self):
+        for uri in ("/api/documents/7/pdf","/api/reports/pdf?type=journal",
+                    "/api/reports/pdf?type=stock&layout=landscape","/api/reports/pdf?type=trial"):
+            pdf = self.client.get(uri)
+            self.assertEqual(pdf.status_code,200,uri)
+            self.assertTrue(pdf.data.startswith(b"%PDF"))
+            pdf.close()
+        self.assertEqual(PROFILES["three"],(2155,255,567,9639,7881,1290,3))
+        self.assertEqual(PROFILES["four"],(1701,1134,314,4536,8732,1175,4))
+        self.assertEqual(PROFILES["group"],(1985,240,240,792,2722,1318,3))
+
+    def test_archive_preserves_original_and_guards_existing_data(self):
+        def table(columns,*rows):
+            return {"columns":columns.split(), "rows":rows}
+        tables = {
+            "TDesignGroup":table("DesignGroupNumber DesignGroupName",(1,"Shirts")),
+            "TCurrency":table("NumberCurrency NameCurrency",(1,"USD")),
+            "Table1":table("Design Name_Design Currency Price0 Price1 TextilesType DesignGroupNumber",(1,"Oxford",1,40,2,"Cotton",1)),
+            "Table2":table("IDLink",(5,)),
+            "Table3":table("color M L XL XXL",(3,7,0,0,0)),
+            "Table4":table("COLOR M L XL XXL",(3,2,0,0,0)),
+            "Table6":table("Design Color",(1,3)),
+            "TBarcod1":table("Barcod1 DesignName1 Size1",("00123","Oxford","M"),("01010","Oxford","M")),
+            "Account":table("Account_digit AccountName Telephone TelMobFax Address",(9,"شركة ألف",None,"01234",None)),
+        }
+        def upload(action,fingerprint=""):
+            return self.client.post("/api/access/import",data={
+                "database":(BytesIO(b"Original database bytes"),"Taleb.mdb"),"action":action,
+                "fingerprint":fingerprint},headers={"X-CSRF-Token":self.token})
+        with patch("canivro.legacy.read_access",return_value=tables):
+            preview=upload("review")
+            self.assertEqual(preview.status_code,200)
+            self.assertEqual(preview.json["units"],5)
+            self.assertEqual(upload("opening",preview.json["sha256"]).status_code,400)
+            self.assertEqual(upload("archive","wrong").status_code,400)
+            self.assertEqual(upload("archive",preview.json["sha256"]).status_code,200)
+        raw=self.client.get("/api/access/original")
+        self.assertEqual(raw.data,b"Original database bytes")
+        raw.close()
+        preserved=self.client.get("/api/access/table?table=Account").json
+        self.assertEqual(preserved["rows"][0],[9,"شركة ألف",None,"01234",None])

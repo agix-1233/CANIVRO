@@ -1,27 +1,19 @@
-# Opening data and barcode verification
+# Bring Taleb data into Canivro
 
-## Reconcile an opening export
+1. Extract the original Taleb archive separately and keep its files intact.
+2. Extract the Canivro Windows ZIP, open **Start Canivro.cmd**, and create your administrator.
+3. Select **Import Access data** on the empty overview or go to **Administration → Import Access database**. Choose the actual linked data back end, usually `EstTaleb26T.mdb` in the Taleb archive. The ZIP includes the Access reader and its runtime.
+4. Select **Review database**. Compare the variant count, contacts, categories and opening units to your own back end before posting. **Import opening data** loads those records into an empty Canivro database and also preserves the source. **Keep archive only** retains the source without creating opening postings.
+5. Use **Administration → Browse archived tables** to search, export CSV or download the exact original MDB. The import stays in the Canivro data directory. It is disabled in the hosted demo.
 
-Use a test data directory and create its administrator first. Export and review these UTF-8 CSVs from a copy of the Access data.
+## Reconciliation scope
 
-| File | Headers |
-| --- | --- |
-| Variants | `sku,design,color,size,category,barcode,price,currency`, with optional `textile` |
-| Contacts | `code,name,kind`, with optional `phone,address` |
-| Opening stock | `sku,location,qty` |
+The supplied Taleb data back end was read with Jackcess and reconciled to 36 user tables, 2,882 source rows, 599 contacts, 27 categories, 1,280 size and color variants, and 79,995 opening units. Canivro follows the archived stock rule of inbound less outbound quantities by color and size, uses the archived price-component sum, and retains barcode aliases. Opening quantities post to **Main warehouse** because the source stock total does not split that quantity by Canivro location. Legacy account roles are imported as Both and can be reviewed and narrowed.
 
-Create one variant per design, color and size. Preserve existing barcode strings including leading zeroes. Shared design barcodes are allowed. The posting screen asks the operator to choose when several variants match a scan. Preserve account codes in the contact export. Contact types are Customer, Supplier and Both. Agree on the scale and source currency of opening prices and quantities before import. Treat old invoices, cheques and account balances as separate reconciliation work. The opening import handles variants, contacts and stock quantities.
+The MDB and all its local tables are preserved together, including historical accounts, cheques, and document configuration. Historical entries do not become new Canivro journal postings. Reconcile opening receivables, payables and cheques separately. Review later database copies if the team has continued working since the supplied snapshot. The original report and form definitions live in the separately supplied Access front ends.
 
-```powershell
-.\Canivro.exe import-opening --data "C:\Canivro\TestData" --variants variants.csv --contacts contacts.csv --opening opening.csv --date 2026-12-05
-```
+## Report and document preview
 
-This runs a dry run. Compare the counts with the reviewed exports. Run again with `--commit` to load into the empty transaction database. Confirm stock by location and variant and sample old barcodes on the scanner.
+**Reports → Print preview** uses the selected date range, layout and contact where applicable. Open a posted document and choose **Print preview** for an A4 copy. Use the integrated PDF toolbar for zoom and print, or choose **Save PDF**. The standalone layouts cover Canivro stock, activity, journal, trial balance, contact activity and posted documents. They repeat column headers across pages and retain currencies on the report. Compare any legacy report needed for the business with the [Access object inventory](legacy-object-map.md).
 
-## Print on the shop printer
-
-Canivro's PDF profiles use A4 portrait and the archived page margins. See [the original settings](barcode-printing.md). Use Actual size on the same printer and tray. Start with the adjustable row height, print samples, and overlay them against the Access sheets. Check labels at both edges and the final row and scan the whole printed code. The replacement uses Code 128. Verify that its symbology and label pitch work with the shop's scanners and stock before changing printed labels in production.
-
-## Check the shared database
-
-On an isolated trial, sign in from two Windows PCs using separate Canivro accounts. Enter a delivery on one, verify the balance from the second, post a sale and a partial return, then compare the movement and journal totals. Take a backup while the app is running and verify that the separate restore gives the expected documents and balances.
+Use the [barcode guide](barcode-printing.md) for the recovered print settings and sample-sheet comparison. Check the shared database from two Windows PCs before cutover. Enter a delivery, sale and partial return, then verify the stock balance and postings from both stations. Restore a backup to a separate test instance and compare those records.

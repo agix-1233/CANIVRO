@@ -16,3 +16,6 @@ CREATE TABLE IF NOT EXISTS cheque_events(id INTEGER PRIMARY KEY,cheque_id INTEGE
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor INTEGER REFERENCES users(id),action TEXT NOT NULL,detail TEXT NOT NULL,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 INSERT OR IGNORE INTO locations(id,name) VALUES(1,'Main warehouse');
 INSERT OR IGNORE INTO chart(code,name) VALUES ('1000','Cash'),('1010','Bank'),('1020','Cheques in hand'),('1100','Receivables'),('2000','Payables'),('2010','Cheques issued'),('4000','Sales'),('4010','Sales returns'),('5000','Purchases'),('5010','Purchase returns');
+CREATE TABLE IF NOT EXISTS access_source(id INTEGER PRIMARY KEY CHECK(id=1), filename TEXT NOT NULL, fingerprint TEXT NOT NULL, imported TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, data BLOB NOT NULL, summary TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS access_tables(name TEXT PRIMARY KEY, columns TEXT NOT NULL, records TEXT NOT NULL, row_count INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS barcode_aliases(barcode TEXT COLLATE NOCASE NOT NULL,item_id INTEGER NOT NULL REFERENCES items(id),PRIMARY KEY(barcode,item_id));

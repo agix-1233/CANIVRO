@@ -1,21 +1,20 @@
-# Barcode printing baseline
+# Archived label layouts and print preview
 
-The saved page setup was recovered from the embedded report records of both Stock front ends in the archive. Both front ends contained byte-identical saved report and report delta streams for these three reports. The margins below represent the archived report design. Access event code, the Windows printer driver and printer hardware can affect how the page prints on the current workstation.
+The layout below comes from the embedded Access report bodies in both Stock front ends. Each report was matched to its saved query, record source and controls. This corrects the earlier page-setup mapping, which matched directory entries to unrelated report bodies.
 
-| Report | Left | Top | Right | Bottom | Paper |
-| --- | ---: | ---: | ---: | ---: | --- |
-| `RBarcodex1` | 360 twips / 6.35 mm | 360 / 6.35 mm | 279 / 4.92 mm | 845 / 14.90 mm | A4 portrait |
-| `RBarcodex4` | 360 twips / 6.35 mm | 360 / 6.35 mm | 240 / 4.23 mm | 845 / 14.90 mm | A4 portrait |
-| `RGroupLabel` | 196 twips / 3.46 mm | 172 / 3.03 mm | 196 / 3.46 mm | 792 / 13.97 mm | A4 portrait |
+| Access report | Data source | Left | Top | Right | Bottom | Slots across | Saved detail pitch |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `RBarcodex1` | `TBarcod` | 2,155 twips | 255 | 567 | 9,639 | 3 | 1,290 twips |
+| `RBarcodex4` | `TBarcod4` | 1,701 twips | 1,134 | 314 | 4,536 | 4 | 1,175 twips |
+| `RGroupLabel` | `TDesignGrouplabel` | 1,985 twips | 240 | 240 | 792 | 3 | 1,318 twips |
 
-Both barcode reports have one Access page-setup column. The four-label arrangement is defined in the report itself, which reads four sets of label fields in each source row. Multiplying the Access page-setup column count would change the print layout. The group-label report has two Access columns and an across-then-down layout.
+All three archived profiles use A4 portrait. The first two reports have one Access page-setup column with multiple barcode controls across each detail row. The design-group report uses three Access columns. The archived batch preview retains each source row, barcode string, size, and empty slot. Design-group pages can be filtered by the saved page number.
 
-The saved printer descriptors reference an HP LaserJet 1300 PCL 6 for both barcode reports and a Canon Bubble-Jet S400 for the group-label report. A stored descriptor identifies the archived configuration. Confirm the actual queue, driver and paper tray on the working station separately. Local queue names, ports and their identifiers are workstation details. [Access report margins](https://learn.microsoft.com/en-us/office/vba/api/access.report.prtmip) · [Access printer names](https://learn.microsoft.com/en-us/office/vba/api/access.report.prtdevnames) · [Access driver settings](https://learn.microsoft.com/en-us/office/vba/api/access.report.prtdevmode)
+The new PDF uses the recovered page margins and detail pitch. Its barcode renderer uses Code 128 and places labels in the report's recovered printable width. Exact control placement, symbology settings inside the legacy ActiveX control, and physical printer calibration require testing. Report events and printer preferences on the original workstation may also affect output. [Access report margins](https://learn.microsoft.com/en-us/office/vba/api/access.report.prtmip) · [Access driver settings](https://learn.microsoft.com/en-us/office/vba/api/access.report.prtdevmode)
 
-## Validate with the existing sheet stock
+## Compare on the shop printer
 
-1. From the working Stock shortcut, record the label report in use and print one representative page on the current printer. Record the printer queue, driver version, paper and tray. Include rows with the shortest and longest visible design or textile text.
-2. Launch Stock from Canivro Workspace and print the same batch through the same report and queue. Include a partial batch and a final row to catch pagination, drift and clipping at the page edges.
-3. Overlay the two sheets. Compare the first label, every column and the last printed row. Measure the sheet edges, label gaps and positions in millimetres against the baseline.
-4. Scan at least one label in each printed column and size using the shop’s scanner. Check the exact numeric string against the original and verify the size shown on the label separately.
-5. Repeat on another workstation if that workstation prints labels. Use the existing production shortcuts while any driver or physical alignment difference is investigated.
+1. In the original Stock program, print one representative batch from each report you use. Record the queue, paper and tray.
+2. Import the Taleb database and use **Barcode labels → Archived label batches → Preview saved batch**. Keep the pitch field blank to use the saved default. Print with **Actual size** on the same printer and stock.
+3. Overlay both pages. Compare the sheet edges, each column, and the final printed row, including partial batches. Measure differences in millimetres.
+4. Scan at least one label from each column and size. Check the exact encoded string and the selected item variant. Repeat on each workstation that prints labels.

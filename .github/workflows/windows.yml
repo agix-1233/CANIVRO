@@ -17,6 +17,11 @@ jobs:
         with:
           python-version: '3.12'
           architecture: ${{ matrix.architecture }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          architecture: ${{ matrix.architecture }}
       - name: Install dependencies
         run: python -m pip install -r requirements.txt pyinstaller==6.16.0
       - name: Verify business workflows
@@ -24,11 +29,33 @@ jobs:
       - name: Package Canivro
         shell: pwsh
         run: |
-          pyinstaller --clean --noconfirm --name Canivro --collect-submodules reportlab.graphics.barcode --icon legacy-launcher/src/Canivro.Workspace/Assets/canivro.ico --add-data "canivro/static:canivro/static" --add-data "canivro/templates:canivro/templates" --add-data "canivro/schema.sql:canivro" run_canivro.py
+          pyinstaller --clean --noconfirm --name Canivro --collect-submodules reportlab.graphics.barcode --collect-submodules arabic_reshaper --collect-submodules bidi --icon legacy-launcher/src/Canivro.Workspace/Assets/canivro.ico --add-data "canivro/static:canivro/static" --add-data "canivro/templates:canivro/templates" --add-data "canivro/schema.sql:canivro" run_canivro.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sample = Join-Path $env:RUNNER_TEMP "canivro-package-smoke"
           dist/Canivro/Canivro.exe --data $sample --backup-now
           if ($LASTEXITCODE -ne 0 -or !(Get-ChildItem (Join-Path $sample 'backups') -Filter '*.sqlite3')) { throw 'Canivro backup smoke test failed' }
+          $reader = Join-Path $PWD 'dist/Canivro/access-reader'
+          New-Item -ItemType Directory -Force $reader, 'build/reader' | Out-Null
+          $maven = 'https://repo.maven.apache.org/maven2'
+          $dependencies = @(
+            'com/healthmarketscience/jackcess/jackcess/4.0.8/jackcess-4.0.8.jar',
+            'org/apache/commons/commons-lang3/3.10/commons-lang3-3.10.jar',
+            'commons-logging/commons-logging/1.2/commons-logging-1.2.jar',
+            'com/google/code/gson/gson/2.13.2/gson-2.13.2.jar'
+          )
+          foreach ($dependency in $dependencies) {
+            $jar = Join-Path $reader (Split-Path $dependency -Leaf)
+            curl.exe --fail --silent --show-error "$maven/$dependency" --output $jar
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          javac --release 17 -cp "$reader/*" -d build/reader scripts/access-reader/CanivroAccess.java
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          jar --create --file "$reader/CanivroAccess.jar" -C build/reader .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          jlink --add-modules java.base,java.logging,java.sql,java.desktop --strip-debug --no-header-files --output "$reader/runtime"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result = & "$reader/runtime/bin/java.exe" -cp "$reader/*" CanivroAccess --self-test
+          if ($LASTEXITCODE -ne 0 -or ($result | ConvertFrom-Json).Smoke.rows[0][0] -ne 'Canivro') { throw 'Bundled Access reader smoke test failed' }
           Copy-Item 'scripts/Start Canivro.cmd' dist/Canivro
           Copy-Item README.md dist/Canivro
           Copy-Item docs dist/Canivro/docs -Recurse
