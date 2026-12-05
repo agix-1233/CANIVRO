@@ -98,9 +98,11 @@ def ask(parent,title,fields,save,secret=()):
     def submit(event=None):
         data={k:maps[k].get(v.get(),"") if k in maps else v.get() for k,v in variables.items()}
         try:
-            save(data)
+            result=save(data)
         except Exception as exc:
             messagebox.showerror("CANIVRO",str(exc),parent=win)
+            return
+        if result is False:
             return
         win.destroy()
     bar=ttk.Frame(panel);bar.grid(row=len(fields)+1,columnspan=2,sticky="e",pady=12)
@@ -174,8 +176,22 @@ class Desktop:
         hero.rowconfigure(0,weight=1);hero.columnconfigure(0,weight=1)
         photo=self._login_photo()
         if photo is not None:
-            self.login_photo=ImageTk.PhotoImage(photo)
-            tk.Label(hero,image=self.login_photo,bg="#9da6b0",borderwidth=0).grid(row=0,column=0,sticky="nsew")
+            photo_view=tk.Label(hero,bg="#9da6b0",borderwidth=0)
+            photo_view.grid(row=0,column=0,sticky="nsew")
+            resize_job=None
+            def resize_photo(event):
+                nonlocal resize_job
+                if resize_job is not None:
+                    self.root.after_cancel(resize_job)
+                def draw():
+                    if not photo_view.winfo_exists():
+                        return
+                    width,height=max(1,photo_view.winfo_width()),max(1,photo_view.winfo_height())
+                    image=ImageOps.fit(photo,(width,height),method=Image.Resampling.LANCZOS)
+                    self.login_photo=ImageTk.PhotoImage(image)
+                    photo_view.configure(image=self.login_photo)
+                resize_job=self.root.after(90,draw)
+            photo_view.bind("<Configure>",resize_photo)
         else:
             tk.Label(hero,text="CANIVRO",font=("Segoe UI",30,"bold"),fg="white",bg="#9da6b0").grid(row=0,column=0)
         caption=tk.Frame(hero,bg="#25344a",padx=20,pady=12)
@@ -217,7 +233,6 @@ class Desktop:
             return None
         try:
             image=Image.open(source).convert("RGB")
-            image=ImageOps.fit(image,(900,760),method=Image.Resampling.LANCZOS,centering=(.5,.5))
             image=ImageEnhance.Contrast(image).enhance(.92)
             silver=Image.new("RGB",image.size,(205,211,217))
             return Image.blend(image,silver,.22)

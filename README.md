@@ -25,6 +25,8 @@ The existing database location is unchanged: %LOCALAPPDATA%\\Canivro. Keep a ver
 
 The desktop preview provides stock, contacts, documents, reports, label printing, archive import, administration and backups. It is not a claim of full legacy Access parity. The original invoice margins and barcode profiles remain in the existing PDF generators. Compare printouts on the original printer at actual size. Historical journals, exchange rates, statutory reports and legacy-specific workflow parity still need reconciliation.
 
+The sign-in photo fits the available Windows panel as the window changes size. To show your family image, save the original JPG as `%LOCALAPPDATA%\Canivro\login-photo.jpg` (or a PNG as `login-photo.png`). The photo is tinted silver in the app; it is not stored in GitHub.
+
 Run from source using Python 3.12:
 ```
 python -m pip install -r requirements.txt
