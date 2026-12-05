@@ -14,8 +14,8 @@ const stockKinds=['receipt','issue','transfer'];
 const lineKinds=[...stockKinds,'sale','purchase','sale-return','purchase-return'];
 const contacts=['sale','purchase','sale-return','purchase-return','receive','pay','cheque-in','cheque-out'];
 const menu=[
-  ['overview','◈','Overview'],['stock','▦','Stock'],['sales','↗','Sales & purchases'],['accounts','▤','Accounts'],
-  ['reports','▥','Reports'],['labels','▥','Barcode labels'],['admin','⚙','Administration']
+  ['overview','◈','Overview'],['stock','▦','Stock'],['sales','↔','Sales & purchases'],['accounts','▤','Accounts'],
+  ['reports','▥','Reports'],['labels','▥','Barcode labels'],['admin','⊙','Administration']
 ];
 let csrf,user,page='overview', catalog={}, accounts={}, docs=[], ledger=[], admin={}, generation=0;
 let timeout;
@@ -108,7 +108,7 @@ function render(){
     const byCurrency=Object.entries(today.filter(d=>d.kind==='sale').reduce((totals,d)=>{totals[d.currency]=(totals[d.currency]||0)+d.total;return totals;},{}));
     const stat=(icon,label,total)=>`<div class="stat"><span class="symbol">${icon}</span><small>${text(label)}</small><strong>${text(total)}</strong></div>`;
     content.innerHTML=heading('Overview','See today’s activity and current stock.',(canStock()?btn('Receive stock','post:receipt'):'')+(canAccount()?btn('New sale','post:sale',true):''))+
-      `<div class="grid">${stat('▦','Units in stock',number(units))}${stat('◈','Active variants',number(catalog.items.length))}${stat('▤','Documents today',number(today.length))}${canAccount()?stat('↗','Sales today',byCurrency.length?byCurrency.map(([c,v])=>amount(v,c)).join(' · '):'—'):''}</div>`+
+      `<div class="grid">${stat('▦','Units in stock',number(units))}${stat('◈','Active variants',number(catalog.items.length))}${stat('▤','Documents today',number(today.length))}${canAccount()?stat('$','Sales today',byCurrency.length?byCurrency.map(([c,v])=>amount(v,c)).join(' · '):'—'):''}</div>`+
       panel('<h2>Recent activity</h2>'+documentTable(docs.slice(0,8)));
   }
   if(page==='stock'){

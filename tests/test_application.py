@@ -1,3 +1,4 @@
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -54,7 +55,7 @@ class ApplicationTests(TestCase):
             self.assertEqual(db.execute("SELECT qty FROM balances WHERE item_id=1 AND location_id=1").fetchone()[0],110)
         backup=self.request("/api/backup",{})
         self.assertEqual(backup.status_code,200)
-        with sqlite3.connect(Path(self.temp.name)/"backups"/backup.json["file"]) as db:
+        with closing(sqlite3.connect(Path(self.temp.name)/"backups"/backup.json["file"])) as db:
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
 
     def test_cheques_printing_and_access_controls(self):
