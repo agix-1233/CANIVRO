@@ -1,43 +1,42 @@
-# Canivro Workspace
+# Canivro Wholesale
 
-A Windows workspace for the existing Canivro Stock and Accounts applications. The workspace uses the operator’s signed-in Windows account and launches the original Windows shortcuts. Microsoft Access continues to handle inventory, sales, accounting, accounts and printing.
+Canivro is standalone wholesale software with its own application accounts and database. One computer runs the application and keeps the database. Staff on that computer or another workstation use Canivro in a web browser.
 
-## Open the workspace
+## Start on Windows
 
-1. On a Windows workstation where both legacy shortcuts already work, extract the release ZIP into a local folder.
-2. Run `Canivro.Workspace.exe` and choose **Continue with Windows**. Any legacy Access sign-in or permission prompt still applies inside Access.
-3. In **Workstation setup**, use **Browse** to select the existing Stock and Accounts `.lnk` files. Choose a database file itself only if staff normally open it directly. The original shortcut preserves settings such as the Access executable, arguments and working directory.
-4. Save the shortcuts. Choose **Stock** or **Accounts**. Windows opens the selected module in its usual window. Closing or signing out of the workspace leaves any open Access windows under the operator’s control.
-5. To change the sign-in image, open **Workstation setup**, select a JPG or PNG and save. The photo stays wherever you saved it. The workspace stores only its path in the current Windows profile. You can also place the original JPG or PNG beside the app as `login-photo.jpg` or `login-photo.png` so it appears from the first launch. The personal photo is shown in full with a light silver tint. The app uses its bundled Canivro image when a personal photo is unavailable.
+1. Download **Canivro-win-x64.zip** or **Canivro-win-x86.zip** from [Releases](https://github.com/agix-1233/CANIVRO/releases/latest) and extract the whole ZIP to a normal local folder.
+2. Open **Start Canivro.cmd** and create the first administrator when prompted. The browser opens automatically. Keep the server window open as you work.
+3. Add staff accounts, categories, and locations in **Administration**. Use **Stock** to add size and color variants and receive stock. Use **Accounts** to add your customers and suppliers. **Sales & purchases** posts invoices and returns.
+4. To use your family photo, put the original file at `%LOCALAPPDATA%\Canivro\login-photo.jpg` or `login-photo.png`. The sign-in page keeps the original framing and puts the silver tint on screen.
 
-The release contains the .NET desktop runtime. The existing Access or Access Runtime installation, drivers and printer setup are workstation prerequisites. Match package architecture to **Windows**, independently of the Access installation’s architecture. The archived barcode component is 32-bit. Keep the working Access installation and driver set for the first workstation trial. Target Windows 11 and Microsoft-supported Windows 10 editions listed by .NET 10. The current build is unsigned. [Microsoft Access deployment](https://support.microsoft.com/en-us/access/deploy-an-access-application) · [.NET 10 operating systems](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md)
+The ZIP includes the runtime and is unsigned. Windows 11 and Windows 10 x64/x86 are the packaging targets. Windows on Arm can use x64 emulation on supported editions. The Windows build does not depend on Access, Office or an installed Python.
 
-## Shared data and printing
+## Shared workstations and storage
 
-Configure each workstation with its existing network-ready Stock and Accounts shortcuts. Both should resolve their linked tables to the same back-end database on the main computer. The archive contains historical link destinations, so verify the current links in Access before relying on the supplied files on a new computer. Use the documented Windows share and Access configuration already known to work at the shop. [Access split database guidance](https://support.microsoft.com/en-us/access/split-an-access-database)
+Set the main computer to run Canivro while staff are working. Keep its SQLite database on the main computer's local disk. For LAN use run `Canivro.exe --host 0.0.0.0 --behind-https` behind a trusted HTTPS reverse proxy. In that mode bind Canivro to loopback instead if the proxy is on the same main computer. Allow staff through the proxy address and keep the backend port private. `--allow-lan-http` is available for isolated network testing.
 
-- [Archive findings and workflow checks](docs/access-baseline.md)
-- [Saved barcode margins and physical print checks](docs/barcode-printing.md)
-- [Workstation rollout and workflow acceptance](docs/rollout-and-parity.md)
-- [Legacy reports, sections and categories](docs/legacy-object-map.md)
-- [Staff access and automatic backups](docs/administration-and-backups.md)
+The database and backups default to `%LOCALAPPDATA%\Canivro`. Use `--data PATH` to choose a persistent directory. An online backup runs daily during the default 23:00 hour while the server is running. Set another hour with `--backup-hour`. An administrator can back up immediately. Copy completed backups to protected storage on a separate device. To verify a restore, use a new directory and copy a verified archive to `canivro.sqlite3`, then start a separate test instance with `--data` and a different port. The SQLite file contains role assignments and password hashes along with business records.
 
-## Work on the source
+## What this release covers
 
-Use the .NET 10 SDK. Restore and build from the repository root.
+- Stock, size and color variants, categories, locations, receipts, issues and transfers.
+- Sales and purchase invoices, referenced partial returns, customer and supplier contacts, receipts and payments, cheques and balanced journal vouchers.
+- Stock, document, journal, trial-balance and contact-activity reports with CSV export. USD, LBP and EUR are posted and reported separately.
+- One- and four-across A4 barcode PDF layouts, role administration, audit history and database backups.
 
-```powershell
-dotnet build src/Canivro.Workspace/Canivro.Workspace.csproj -c Release
-dotnet run --project src/Canivro.Workspace
-dotnet run --project tests/Canivro.Workspace.Checks -c Release
+Use actual shop cases to reconcile production results before choosing a cutover. This release has its own accounting chart, numbering and report layouts. Exchange-rate conversion, tax and statutory reports, cost valuation, period close, and full historical migration require validation and further implementation. The [Access object inventory](docs/legacy-object-map.md) lists the source reports and screens for that comparison. See [migration and printing](docs/standalone-cutover.md) to bring in approved opening data and calibrate labels.
+
+## Source layout
+
+- `canivro/` contains HTTP routes, operations, SQL schema, printing, import, HTML, styles and client code.
+- `tests/` contains transaction, access control, barcode, backup and import checks.
+- `docs/` holds operational and archive references.
+- `legacy-launcher/` keeps the earlier Access launcher source as a historical reference.
+
+Run from source with Python 3.12 and a virtual environment.
+
+```console
+python -m pip install -r requirements.txt
+python run_canivro.py --open
+python -m unittest discover -s tests -v
 ```
-
-Build a portable package for one Windows architecture with:
-
-```powershell
-dotnet publish src/Canivro.Workspace/Canivro.Workspace.csproj -c Release -r win-x64 --self-contained true -o dist/win-x64
-```
-
-GitHub Actions builds the Windows packages on pull requests and changes to `main`. Increase `Version` in the project file to publish a new release from `main`. Releases include ZIPs for x64, Arm64 and x86. Download a numbered build from **Releases** and retain the ZIP used for each workstation trial. Keep real Access files, workstation shortcuts, license information, printer exports containing internal hostnames, and family photos outside the repository.
-
-Canivro provided its logo reference. The bundled monogram and sign-in photo come from the company's website. [Canivro](https://canivro.com/)

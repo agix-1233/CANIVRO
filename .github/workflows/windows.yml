@@ -1,68 +1,60 @@
-name: Windows packages
-
+name: Canivro Windows release
 on:
-  pull_request:
   push:
     branches: [main]
-
+  pull_request:
 permissions:
   contents: read
-
 jobs:
-  package:
+  build:
     runs-on: windows-latest
     strategy:
       matrix:
-        target: [win-x64, win-arm64, win-x86]
+        architecture: [x64, x86]
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-python@v6
         with:
-          dotnet-version: '10.0.x'
-      - name: Publish package
+          python-version: '3.12'
+          architecture: ${{ matrix.architecture }}
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller==6.16.0
+      - name: Verify business workflows
+        run: python -m unittest discover -s tests -v
+      - name: Package Canivro
         shell: pwsh
         run: |
-          dotnet publish src/Canivro.Workspace/Canivro.Workspace.csproj -c Release -r ${{ matrix.target }} --self-contained true -o dist/app
+          pyinstaller --clean --noconfirm --name Canivro --icon legacy-launcher/src/Canivro.Workspace/Assets/canivro.ico --add-data "canivro/static:canivro/static" --add-data "canivro/templates:canivro/templates" --add-data "canivro/schema.sql:canivro" run_canivro.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify roles and packaged backup on Windows
-        if: matrix.target == 'win-x64'
-        shell: pwsh
-        run: dotnet run --configuration Release --project tests/Canivro.Workspace.Checks -- --windows-integration dist/app/Canivro.Workspace.exe
-      - name: Create archive
-        shell: pwsh
-        run: |
-          Copy-Item README.md dist/app
-          Copy-Item docs dist/app/docs -Recurse
-          Compress-Archive -Path dist/app/* -DestinationPath dist/Canivro-Workspace-${{ matrix.target }}.zip
+          $sample = Join-Path $env:RUNNER_TEMP "canivro-package-smoke"
+          dist/Canivro/Canivro.exe --data $sample --backup-now
+          if ($LASTEXITCODE -ne 0 -or !(Get-ChildItem (Join-Path $sample 'backups') -Filter '*.sqlite3')) { throw 'Canivro backup smoke test failed' }
+          Copy-Item 'scripts/Start Canivro.cmd' dist/Canivro
+          Copy-Item README.md dist/Canivro
+          Copy-Item docs dist/Canivro/docs -Recurse
+          Compress-Archive -Path dist/Canivro/* -DestinationPath dist/Canivro-win-${{ matrix.architecture }}.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Canivro-Workspace-${{ matrix.target }}
-          path: dist/Canivro-Workspace-${{ matrix.target }}.zip
+          name: Canivro-win-${{ matrix.architecture }}
+          path: dist/Canivro-win-${{ matrix.architecture }}.zip
           if-no-files-found: error
-
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: package
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    concurrency:
-      group: canivro-windows-release
-      cancel-in-progress: false
+    concurrency: canivro-standalone-release
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - name: Publish GitHub release
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(python3 -c 'import xml.etree.ElementTree as etree; print(etree.parse("src/Canivro.Workspace/Canivro.Workspace.csproj").findtext("PropertyGroup/Version"))')
-          tag="v$version"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            printf 'Release %s already exists.\n' "$tag"
-            exit 0
-          fi
-          gh release create "$tag" dist/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
+          tag="v$(cat VERSION)"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          gh release create "$tag" dist/*.zip --target "$GITHUB_SHA" --title "Canivro Wholesale $tag" --generate-notes
