@@ -39,11 +39,16 @@ def price(value,currency=""):
     return f"{currency} {value/100:,.2f}".strip()
 
 
-def page_report(title, description, columns, records, figures=(), numeric=(), layout="auto"):
+INVOICE_MARGINS = (360,480,279,904)  # Left, top, right, bottom in Access twips.
+
+
+def page_report(title, description, columns, records, figures=(), numeric=(), layout="auto", margins=None):
     stream=BytesIO()
     wide=layout=="landscape" or (layout=="auto" and len(columns)>6)
+    left,top,right_margin,bottom = (38,15,38,22) if margins is None else (value/20 for value in margins)
     pdf=SimpleDocTemplate(stream,pagesize=landscape(A4) if wide else A4,
-                          leftMargin=38,rightMargin=38,topMargin=70,bottomMargin=46,title=title,author="Canivro")
+                          leftMargin=left,rightMargin=right_margin,topMargin=top+55,bottomMargin=bottom+24,
+                          title=title,author="Canivro")
     body=ParagraphStyle("body",fontName="CanivroText",fontSize=8.3,leading=12,textColor=INK,splitLongWords=True)
     right=ParagraphStyle("right",parent=body,alignment=TA_RIGHT)
     head=ParagraphStyle("head",parent=body,fontName="CanivroBold",fontSize=8,textColor=colors.white)
@@ -75,18 +80,18 @@ def page_report(title, description, columns, records, figures=(), numeric=(), la
     def furniture(canvas,document):
         width,height=document.pagesize
         canvas.saveState()
-        canvas.drawImage(str(ASSETS/"canivro-mark.png"),38,height-49,width=23,height=26,mask="auto",preserveAspectRatio=True)
+        canvas.drawImage(str(ASSETS/"canivro-mark.png"),left,height-top-34,width=23,height=26,mask="auto",preserveAspectRatio=True)
         canvas.setFont("CanivroBold",12)
         canvas.setFillColor(INK)
-        canvas.drawString(72,height-39,"CANIVRO")
+        canvas.drawString(left+34,height-top-24,"CANIVRO")
         canvas.setFont("CanivroText",8)
         canvas.setFillColor(MUTED)
-        canvas.drawRightString(width-38,height-39,"Wholesale operations")
+        canvas.drawRightString(width-right_margin,height-top-24,"Wholesale operations")
         canvas.setStrokeColor(LINE)
-        canvas.line(38,height-55,width-38,height-55)
-        canvas.line(38,37,width-38,37)
-        canvas.drawString(38,23,f"Generated {date.today().isoformat()}")
-        canvas.drawRightString(width-38,23,f"Page {document.page}")
+        canvas.line(left,height-top-40,width-right_margin,height-top-40)
+        canvas.line(left,bottom+15,width-right_margin,bottom+15)
+        canvas.drawString(left,bottom+1,f"Generated {date.today().isoformat()}")
+        canvas.drawRightString(width-right_margin,bottom+1,f"Page {document.page}")
         canvas.restoreState()
 
     pdf.build(elements,onFirstPage=furniture,onLaterPages=furniture)
@@ -148,4 +153,5 @@ def document_report(data,layout):
         rows=[[j["name"],price(j["debit"]),price(j["credit"])] for j in data["journal"]]
         numeric=(1,2)
     figures=(f'Total {price(d["total"],d["currency"])}',) if financial else ()
-    return page_report(f'{title_kind(d["kind"])} #{d["id"]}',description,columns,rows,figures,numeric,layout)
+    margins=INVOICE_MARGINS if d["kind"] in {"sale","purchase","sale-return","purchase-return"} else None
+    return page_report(f'{title_kind(d["kind"])} #{d["id"]}',description,columns,rows,figures,numeric,layout,margins)
