@@ -73,9 +73,12 @@ try
     Require(Directory.GetFiles(backups).SequenceEqual([archive]), "empty source leaves verified archives intact");
     Require(File.ReadAllText(mainData) == mainContent && File.ReadAllText(extraData) == extraContent, "source bytes preserved");
 
-    var task = BackupSchedule.BuildTask("S-1-5-21-1-2-3-4", Path.Combine(root, "Canivro.Workspace.exe"),
+    var taskPath = Path.Combine(root, "task.xml");
+    BackupSchedule.WriteTask(taskPath, "S-1-5-21-1-2-3-4", Path.Combine(root, "Canivro.Workspace.exe"),
         new DateTime(2026, 12, 5, 23, 0, 0));
-    var xml = task.ToString();
+    var xml = File.ReadAllText(taskPath);
+    Require(File.ReadAllBytes(taskPath).Take(2).SequenceEqual(new byte[] { 0xFF, 0xFE }) &&
+            xml.Contains("utf-16", StringComparison.OrdinalIgnoreCase), "Task Scheduler XML encoding");
     Require(xml.Contains("InteractiveToken") && xml.Contains("LeastPrivilege") &&
             xml.Contains("--run-backup") && xml.Contains("PT15M"), "daily task uses current user and limited retries");
     Console.WriteLine("Passed settings, role, backup integrity, locked file and schedule checks.");

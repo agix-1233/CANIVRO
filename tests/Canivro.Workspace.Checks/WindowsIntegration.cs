@@ -26,7 +26,7 @@ internal static class WindowsIntegration
         var installed = false;
         try
         {
-            BackupSchedule.BuildTask(sid, executable, DateTime.Now.AddDays(1)).Save(taskSetup);
+            BackupSchedule.WriteTask(taskSetup, sid, executable, DateTime.Now.AddDays(1));
             Run(taskTool, 0, "/Create", "/TN", taskName, "/XML", taskSetup);
             installed = true;
             Run(taskTool, 0, "/Query", "/TN", taskName);

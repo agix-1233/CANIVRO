@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Security.Principal;
+using System.Text;
 using System.Xml.Linq;
 
 namespace Canivro.Workspace;
@@ -23,10 +24,9 @@ internal static class BackupSchedule
         if (start <= DateTime.Now)
             start = start.AddDays(1);
 
-        var xml = BuildTask(sid, executable, start);
         try
         {
-            xml.Save(xmlPath);
+            WriteTask(xmlPath, sid, executable, start);
             RunTaskTool("/Create", "/F", "/TN", TaskName(sid), "/XML", xmlPath);
         }
         finally
@@ -36,6 +36,13 @@ internal static class BackupSchedule
     }
 
     public static void Disable() => RunTaskTool("/Change", "/TN", TaskName(CurrentSid()), "/DISABLE");
+
+    internal static void WriteTask(string path, string sid, string executable, DateTime start)
+    {
+        // Task Scheduler's command-line importer reliably reads UTF-16 task files.
+        using var output = new StreamWriter(path, append: false, Encoding.Unicode);
+        BuildTask(sid, executable, start).Save(output);
+    }
 
     internal static XDocument BuildTask(string sid, string executable, DateTime start) =>
         new(new XElement(Schema + "Task", new XAttribute("version", "1.2"),
