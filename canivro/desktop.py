@@ -217,7 +217,7 @@ class Desktop:
                 if pwd.get()!=confirm.get():raise ValueError("Passwords do not match.")
                 self.svc.bootstrap(name.get(),pwd.get());first=False
             self.user=self.svc.request("/api/login",{"username":name.get(),"password":pwd.get()})["user"]
-            pwd.set("");confirm.set("");self.dashboard()
+            pwd.set("");confirm.set("");self.module_home()
         ttk.Button(panel,text="Create administrator" if first else "Sign in",command=self.safe(submit)).pack(fill="x",pady=14,ipady=4)
         for e in secrets:e.bind("<Return>",self.safe(submit))
         secrets[0].focus_set()
@@ -239,16 +239,34 @@ class Desktop:
         except (OSError,ValueError):
             return None
 
-    def dashboard(self):
+    def module_home(self):
+        self.clear()
+        panel=ttk.Frame(self.root,padding=36);panel.pack(fill="both",expand=True)
+        ttk.Label(panel,text="CANIVRO Wholesale",style="Heading.TLabel").pack(anchor="w",pady=(12,5))
+        ttk.Label(panel,text=f'Welcome, {self.user["username"]}. Choose your work area.').pack(anchor="w",pady=(0,35))
+        choices=ttk.Frame(panel);choices.pack(fill="both",expand=True)
+        choices.columnconfigure(0,weight=1);choices.columnconfigure(1,weight=1)
+        choices.rowconfigure(0,weight=1)
+        for column,(name,description) in enumerate((("Stock","Designs, sizes, stock movements and barcode labels"),("Accounts","Clients, invoices, payments, cheques and reports"))):
+            card=ttk.Frame(choices,padding=32,relief="solid",borderwidth=1)
+            card.grid(row=0,column=column,sticky="nsew",padx=(0,12) if column==0 else (12,0))
+            ttk.Label(card,text=name,style="Heading.TLabel").pack(anchor="w",pady=(35,12))
+            ttk.Label(card,text=description,wraplength=290).pack(anchor="w",pady=(0,28))
+            permitted=self.user["role"]=="admin" or self.user["role"]==(name.lower())
+            ttk.Button(card,text=f"Open {name}",command=lambda area=name:self.dashboard(area),state="normal" if permitted else "disabled").pack(anchor="w")
+        ttk.Button(panel,text="Sign out",command=self.safe(self.logout)).pack(anchor="e",pady=(18,0))
+
+    def dashboard(self,area):
+        self.area=area
         self.clear()
         bar=ttk.Frame(self.root,padding=10);bar.pack(fill="x")
-        ttk.Label(bar,text="CANIVRO Wholesale",style="Heading.TLabel").pack(side="left")
+        ttk.Label(bar,text=f"CANIVRO  /  {area}",style="Heading.TLabel").pack(side="left")
         ttk.Button(bar,text="Sign out",command=self.safe(self.logout)).pack(side="right")
+        ttk.Button(bar,text="Work areas",command=self.module_home).pack(side="right",padx=8)
         ttk.Label(bar,text=f'{self.user["username"]} | {self.user["role"]} | Offline').pack(side="right",padx=14)
         self.tabs=ttk.Notebook(self.root);self.tabs.pack(fill="both",expand=True,padx=10,pady=(0,10));self.pages={}
-        tabs=[("Stock",self.stock),("Documents",self.documents),("Reports",self.reports)]
-        if self.user["role"] in ("admin","accounts"):tabs.append(("Accounts",self.accounts))
-        if self.user["role"] in ("admin","stock"):tabs.append(("Barcode labels",self.barcode))
+        tabs=([("Stock",self.stock),("Documents",self.documents),("Reports",self.reports),("Barcode labels",self.barcode)]
+              if area=="Stock" else [("Accounts",self.accounts),("Documents",self.documents),("Reports",self.reports)])
         if self.user["role"]=="admin":tabs.append(("Administration",self.admin))
         for name,fn in tabs:
             page=ttk.Frame(self.tabs,padding=10);self.tabs.add(page,text=name);self.pages[str(page)]=(page,fn)
@@ -308,6 +326,7 @@ class Desktop:
 
     def documents(self,frame):
         data=self.svc.request("/api/documents")
+        data=[r for r in data if (r["kind"] in ("receipt","issue","transfer")) == (self.area=="Stock")]
         for r in data:r["total"]=f'{r["total"]/100:.2f}'
         def details(grid):
             ident=grid.one()["id"];d=self.svc.request(f"/api/documents/{ident}")
@@ -320,7 +339,7 @@ class Desktop:
 
     def new_document(self):
         kinds=list(STOCK)+list(SETTLEMENT)+["voucher","cheque-clear","cheque-return"]
-        if self.user["role"]!="admin":kinds=[k for k in kinds if (k in {"receipt","issue","transfer"})==(self.user["role"]=="stock")]
+        kinds=[k for k in kinds if (k in {"receipt","issue","transfer"})==(self.area=="Stock")]
         ask(self.root,"New document",[f("kind","Document type",kinds[0],options(kinds))],lambda d:self.doc_form(d["kind"]))
 
     def doc_form(self,kind):
@@ -376,7 +395,7 @@ class Desktop:
             ttk.Button(bar,text=text,command=self.safe(fn)).pack(side="left",padx=5)
 
     def reports(self,frame):
-        allowed=["stock","documents"]+([] if self.user["role"]=="stock" else ["journal","trial","statement"])
+        allowed=["stock","documents"] if self.area=="Stock" else ["documents","journal","trial","statement"]
         fields=[f("type","Report","stock",options(allowed)),f("from","From date"),f("to","To date"),f("layout","Orientation","auto",options(("auto","portrait","landscape")))]
         if self.user["role"]!="stock":
             fields.append(f("contact","Contact (statement)","",picks(self.svc.request("/api/accounts")["parties"],blank=True)))

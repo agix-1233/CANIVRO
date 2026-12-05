@@ -17,9 +17,13 @@ These links automatically download the latest published Windows package, includi
 
 No Python, Access, browser or internet connection is required after downloading and extracting the Windows package. Keep all extracted files together.
 
+After sign-in, choose **Stock** or **Accounts**. Staff only see the work area allowed by their role; administrators can open either. The two areas use the same local database.
+
 **Do not use the green Code → Download ZIP button:** GitHub automatically generates a source-code archive there, not the compiled application.
 
 > Desktop preview: keep your original Taleb software and verified backups intact until accounting, legacy report parity, printing and workstation acceptance are confirmed.
+
+Supported packaging targets are Windows 10 and 11, x64 and x86. Windows XP cannot run this Python 3.12 package. This desktop release has a local database and does not yet provide a tested central hub with native workstation clients. Do not put the SQLite database on a shared network folder. See [parity and deployment status](docs/release-readiness.md).
 
 The existing database location is unchanged: %LOCALAPPDATA%\\Canivro. Keep a verified backup before upgrading. Do not point a preview release at production data until it passes your workstation acceptance tests. The desktop app reuses the current accounting, import, permissions and PDF generation functions in-process.
 
