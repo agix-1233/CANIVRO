@@ -1,0 +1,17 @@
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+*.mdb
+*.ldb
+*.accdb
+*.accde
+*.laccdb
+*.mde
+*.rar
+*.zip
+*.ocx
+*.lnk
+workspace.json

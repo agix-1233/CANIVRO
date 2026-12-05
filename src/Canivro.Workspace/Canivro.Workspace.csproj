@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+    <Product>Canivro Workspace</Product>
+    <Company>Canivro</Company>
+    <ApplicationIcon>Assets/canivro.ico</ApplicationIcon>
+    <AssemblyName>Canivro.Workspace</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets/*.png;Assets/*.jpg" />
+  </ItemGroup>
+</Project>
