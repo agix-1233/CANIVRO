@@ -1,6 +1,25 @@
-# CANIVRO Wholesale — native desktop preview
+# CANIVRO Wholesale
 
-Windows: extract the entire release ZIP and double-click **Canivro.exe**. The desktop application uses native Windows controls and does not start a browser or network listener. On the first launch, create an administrator (ALI is prefilled). Passwords must be at least 12 characters; use Show password if needed.
+**Offline Windows desktop application — Stock, Accounts, Sales & Purchases**
+
+## Download the complete software
+
+[![Download CANIVRO for Windows 64-bit](https://img.shields.io/badge/DOWNLOAD%20CANIVRO-Windows%2064--bit-17365D?style=for-the-badge)](https://github.com/agix-1233/CANIVRO/releases/latest/download/Canivro-win-x64.zip)
+
+**[Download Windows 64-bit (recommended)](https://github.com/agix-1233/CANIVRO/releases/latest/download/Canivro-win-x64.zip)** · [Download Windows 32-bit](https://github.com/agix-1233/CANIVRO/releases/latest/download/Canivro-win-x86.zip) · [All releases](https://github.com/agix-1233/CANIVRO/releases)
+
+These links automatically download the latest published Windows package, including the executable and its required runtime files. Sign in to GitHub using an account with access to this private repository.
+
+1. Download the Windows ZIP using the link above.
+2. Right-click the ZIP and choose **Extract All**.
+3. Open the extracted folder and double-click **Canivro.exe**.
+4. Create your administrator account. ALI is prefilled; choose a password of at least 12 characters.
+
+No Python, Access, browser or internet connection is required after downloading and extracting the Windows package. Keep all extracted files together.
+
+**Do not use the green Code → Download ZIP button:** GitHub automatically generates a source-code archive there, not the compiled application.
+
+> Desktop preview: keep your original Taleb software and verified backups intact until accounting, legacy report parity, printing and workstation acceptance are confirmed.
 
 The existing database location is unchanged: %LOCALAPPDATA%\\Canivro. Keep a verified backup before upgrading. Do not point a preview release at production data until it passes your workstation acceptance tests. The desktop app reuses the current accounting, import, permissions and PDF generation functions in-process.
 
@@ -17,7 +36,8 @@ The previous browser/server source remains available for development and LAN tes
 
 See docs/access-baseline.md, docs/legacy-object-map.md, docs/barcode-printing.md and docs/rollout-and-parity.md for the original Taleb preservation and acceptance criteria.
 
-## Previous release documentation
+<details>
+<summary>Historical documentation (older browser-based releases; not the current desktop startup instructions)</summary>
 
 # Canivro Wholesale
 
@@ -62,3 +82,5 @@ python -m pip install -r requirements.txt
 python run_canivro.py --open
 python -m unittest discover -s tests -v
 ```
+
+</details>
