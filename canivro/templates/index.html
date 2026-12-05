@@ -5,9 +5,10 @@
 <script defer src="/static/app.js"></script></head>
 <body>
 <div id="login" class="login" hidden>
-  <aside class="login-image"><img src="/branding/photo" alt="Canivro"></aside>
+  <aside class="login-image"><img src="/branding/photo" alt="Canivro menswear"><div class="login-image-caption"><b>CANIVRO</b><span>Wholesale menswear operations</span></div></aside>
   <section class="login-card"><div class="brand"><img src="/static/canivro-mark.png" alt=""> CANIVRO</div>
-    <h1>Sign in</h1><p>Manage stock, sales, and accounts.</p>
+    <h1>Welcome back</h1><p>Sign in to manage your wholesale business.</p>
+    <div class="login-modules" aria-label="Application modules"><span>Stock</span><span>Invoices</span><span>Accounts</span><span>Reports</span></div>
     <form id="login-form"><label>Username<input name="username" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
     <button class="primary">Sign in</button>{% if demo %}<button type="button" id="demo-login">Use demo account</button>{% endif %}
