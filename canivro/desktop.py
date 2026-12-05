@@ -169,65 +169,152 @@ class Desktop:
         for child in self.root.winfo_children():child.destroy()
 
     def login(self):
-        self.clear();first=self.svc.needs_admin()
-        self.root.geometry("1200x760");self.root.minsize(900,600)
-        self.root.columnconfigure(0,weight=3);self.root.columnconfigure(1,weight=2);self.root.rowconfigure(0,weight=1)
-        hero=tk.Frame(self.root,bg="#9da6b0");hero.grid(row=0,column=0,sticky="nsew")
-        hero.rowconfigure(0,weight=1);hero.columnconfigure(0,weight=1)
-        photo=self._login_photo()
+        self.clear()
+        first = self.svc.needs_admin()
+        self.root.minsize(900, 760 if first else 680)
+        ink, muted, paper, line = "#172B3B", "#65747F", "#F7F7F3", "#DCE2E4"
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure(".", font=("Segoe UI", 10), background=paper, foreground=ink)
+        style.configure("TFrame", background=paper)
+        style.configure("TLabel", background=paper, foreground=ink)
+        style.configure("Heading.TLabel", font=("Segoe UI", 24, "bold"))
+        style.configure("TButton", padding=(16, 10), background="white", bordercolor=line)
+        style.map("TButton", background=[("active", "#EAF0F1")])
+        style.configure("Primary.TButton", background=ink, foreground="white", padding=(18, 13), font=("Segoe UI", 11, "bold"))
+        style.map("Primary.TButton", background=[("disabled", "#84929B"), ("pressed", "#10202D"), ("active", "#294B60")], foreground=[("disabled", "#E7ECEF")])
+        style.configure("Login.TEntry", fieldbackground="white", bordercolor=line, padding=12, font=("Segoe UI", 12))
+        style.map("Login.TEntry", bordercolor=[("focus", "#557A8A")])
+        style.configure("Treeview", rowheight=36, fieldbackground="white", background="white", borderwidth=0)
+        style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"), padding=(12, 10), background="#EAF0F1")
+        style.map("Treeview", background=[("selected", "#D9E8EC")], foreground=[("selected", ink)])
+        style.configure("TNotebook", background=paper, borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(20, 12))
+        style.map("TNotebook.Tab", background=[("selected", "white")])
+        outer = tk.Frame(self.root, bg=paper)
+        outer.pack(fill="both", expand=True)
+        top = tk.Frame(outer, bg=paper, padx=32, pady=20)
+        top.pack(fill="x")
+        tk.Label(top, text="CANIVRO", font=("Segoe UI", 18, "bold"), fg=ink, bg=paper).pack(side="left")
+        tk.Label(top, text="WHOLESALE WORKSPACE", font=("Segoe UI", 9), fg=muted, bg=paper).pack(side="left", padx=20)
+        tk.Label(top, text="LOCAL DESKTOP", font=("Segoe UI", 9, "bold"), fg="#4E6C60", bg=paper).pack(side="right")
+        body = tk.Frame(outer, bg=paper)
+        body.pack(fill="both", expand=True, padx=24)
+        body.columnconfigure(0, weight=1)
+        body.columnconfigure(1, weight=0, minsize=420)
+        body.rowconfigure(0, weight=1)
+        hero = tk.Frame(body, bg="#203E4D")
+        hero.grid(row=0, column=0, sticky="nsew", padx=(0, 32))
+        photo_view = tk.Label(hero, bg="#203E4D", borderwidth=0)
+        photo_view.place(relwidth=1, relheight=1)
+        photo = self._login_photo()
+        resize_job = None
         if photo is not None:
-            photo_view=tk.Label(hero,bg="#9da6b0",borderwidth=0)
-            photo_view.grid(row=0,column=0,sticky="nsew")
-            resize_job=None
-            def resize_photo(event):
+            def resize_photo(event=None):
                 nonlocal resize_job
                 if resize_job is not None:
                     self.root.after_cancel(resize_job)
                 def draw():
                     if not photo_view.winfo_exists():
                         return
-                    width,height=max(1,photo_view.winfo_width()),max(1,photo_view.winfo_height())
-                    image=ImageOps.fit(photo,(width,height),method=Image.Resampling.LANCZOS)
-                    self.login_photo=ImageTk.PhotoImage(image)
+                    width, height = max(1, hero.winfo_width()), max(1, hero.winfo_height())
+                    image = ImageOps.fit(photo, (width, height), method=Image.Resampling.LANCZOS)
+                    self.login_photo = ImageTk.PhotoImage(image)
                     photo_view.configure(image=self.login_photo)
-                resize_job=self.root.after(90,draw)
-            photo_view.bind("<Configure>",resize_photo)
-        else:
-            tk.Label(hero,text="CANIVRO",font=("Segoe UI",30,"bold"),fg="white",bg="#9da6b0").grid(row=0,column=0)
-        caption=tk.Frame(hero,bg="#25344a",padx=20,pady=12)
-        caption.place(relx=0,rely=1,anchor="sw",relwidth=1)
-        tk.Label(caption,text="CANIVRO",font=("Segoe UI",20,"bold"),fg="white",bg="#25344a").pack(anchor="w")
-        tk.Label(caption,text="Wholesale menswear operations  •  Offline desktop",font=("Segoe UI",10),fg="#d7dee8",bg="#25344a").pack(anchor="w")
-        panel=tk.Frame(self.root,bg="#f7f8fa",padx=46,pady=42);panel.grid(row=0,column=1,sticky="nsew")
-        panel.columnconfigure(0,weight=1)
-        tk.Label(panel,text="CANIVRO",font=("Segoe UI",22,"bold"),fg="#203957",bg="#f7f8fa").pack(anchor="w",pady=(20,34))
-        tk.Label(panel,text="Welcome back",font=("Georgia",27),fg="#162541",bg="#f7f8fa").pack(anchor="w")
-        tk.Label(panel,text="Create your administrator" if first else "Sign in to manage stock, invoices and accounts",font=("Segoe UI",10),fg="#647184",bg="#f7f8fa",wraplength=360).pack(anchor="w",pady=(7,20))
-        name,pwd,confirm=tk.StringVar(value="ALI"),tk.StringVar(),tk.StringVar()
-        secrets=[]
-        for label,var,hidden in [("Username",name,False),("Password",pwd,True)]+([("Confirm password",confirm,True)] if first else []):
-            tk.Label(panel,text=label,font=("Segoe UI",10,"bold"),fg="#203957",bg="#f7f8fa").pack(anchor="w",pady=(8,3))
-            e=ttk.Entry(panel,textvariable=var,width=36,show="*" if hidden else "");e.pack(fill="x",ipady=7)
-            if hidden:secrets.append(e)
-        shown=tk.BooleanVar();ttk.Checkbutton(panel,text="Show password",variable=shown,command=lambda:[e.configure(show="" if shown.get() else "*") for e in secrets]).pack(anchor="w",pady=8)
-        if first:tk.Label(panel,text="Password must have at least 12 characters.",font=("Segoe UI",9),fg="#647184",bg="#f7f8fa").pack(anchor="w")
+                resize_job = self.root.after(80, draw)
+            hero.bind("<Configure>", resize_photo)
+        caption = tk.Frame(hero, bg="#203E4D", padx=28, pady=24)
+        caption.place(relx=0, rely=1, relwidth=1, anchor="sw")
+        tk.Label(caption, text="Built around your business.", font=("Segoe UI", 23, "bold"),
+                 fg="white", bg="#203E4D", anchor="w").pack(fill="x")
+        tk.Label(caption, text="From the stockroom to the balance sheet.",
+                 font=("Segoe UI", 11), fg="#CDDCE1", bg="#203E4D", anchor="w").pack(fill="x", pady=(8, 0))
+        def fit_caption(event):
+            caption.winfo_children()[0].configure(wraplength=max(180, event.width-56))
+            caption.winfo_children()[1].configure(wraplength=max(180, event.width-56))
+        hero.bind("<Configure>", fit_caption, add="+")
+        right = tk.Frame(body, bg=paper, width=420)
+        right.grid(row=0, column=1, sticky="nsew")
+        right.columnconfigure(0, weight=1)
+        right.rowconfigure(0, weight=1)
+        right.rowconfigure(2, weight=1)
+        panel = tk.Frame(right, bg=paper, padx=16, pady=16)
+        panel.grid(row=1, column=0, sticky="ew")
+        tk.Label(panel, text="YOUR BUSINESS, CONNECTED", font=("Segoe UI", 9, "bold"),
+                 fg="#56737F", bg=paper).pack(anchor="w", pady=(0, 16))
+        tk.Label(panel, text="Let's get started." if first else "Welcome back.",
+                 font=("Segoe UI", 30, "bold"), fg=ink, bg=paper).pack(anchor="w")
+        tk.Label(panel, text="Create your administrator account." if first else "Sign in to your Stock and Accounts workspace.",
+                 font=("Segoe UI", 11), fg=muted, bg=paper, wraplength=350,
+                 justify="left").pack(anchor="w", pady=(8, 24))
+        name, pwd, confirm = tk.StringVar(value="ALI"), tk.StringVar(), tk.StringVar()
+        secrets = []
+        fields = []
+        for label, var, hidden in [("Username", name, False), ("Password", pwd, True)] + ([("Confirm password", confirm, True)] if first else []):
+            tk.Label(panel, text=label, font=("Segoe UI", 10, "bold"),
+                     fg=ink, bg=paper).pack(anchor="w", pady=(8, 6))
+            entry = ttk.Entry(panel, textvariable=var, width=30, show="*" if hidden else "", style="Login.TEntry")
+            entry.pack(fill="x")
+            fields.append(entry)
+            if hidden:
+                secrets.append(entry)
+        shown = tk.BooleanVar()
+        ttk.Checkbutton(panel, text="Show password", variable=shown,
+                        command=lambda: [e.configure(show="" if shown.get() else "*") for e in secrets]).pack(anchor="w", pady=(12, 0))
+        if first:
+            tk.Label(panel, text="Use at least 12 characters.", font=("Segoe UI", 9),
+                     fg=muted, bg=paper).pack(anchor="w", pady=(8, 0))
+        error = tk.StringVar()
+        tk.Label(panel, textvariable=error, fg="#9C3535", bg=paper,
+                 font=("Segoe UI", 10), wraplength=350, justify="left").pack(anchor="w", pady=(10, 0))
+        busy = False
         def submit(event=None):
-            nonlocal first
-            if first:
-                if pwd.get()!=confirm.get():raise ValueError("Passwords do not match.")
-                self.svc.bootstrap(name.get(),pwd.get());first=False
-            self.user=self.svc.request("/api/login",{"username":name.get(),"password":pwd.get()})["user"]
-            pwd.set("");confirm.set("");self.module_home()
-        ttk.Button(panel,text="Create administrator" if first else "Sign in",command=self.safe(submit)).pack(fill="x",pady=14,ipady=4)
-        for e in secrets:e.bind("<Return>",self.safe(submit))
-        secrets[0].focus_set()
+            nonlocal first, busy
+            if busy:
+                return
+            error.set("")
+            if not name.get().strip() or not pwd.get():
+                error.set("Enter your username and password to continue.")
+                return
+            busy = True
+            button.configure(state="disabled", text="Signing in...")
+            panel.update_idletasks()
+            try:
+                if first:
+                    if pwd.get() != confirm.get():
+                        raise ValueError("Passwords do not match.")
+                    self.svc.bootstrap(name.get(), pwd.get())
+                    first = False
+                self.user = self.svc.request("/api/login", {"username":name.get(), "password":pwd.get()})["user"]
+            except Exception as exc:
+                error.set(str(exc))
+                button.configure(state="normal", text="Create administrator" if first else "Sign in to workspace")
+                busy = False
+                secrets[0].focus_set()
+                return
+            pwd.set("")
+            confirm.set("")
+            self.module_home()
+        button = ttk.Button(panel, text="Create administrator" if first else "Sign in to workspace",
+                            style="Primary.TButton", command=submit)
+        button.pack(fill="x", pady=(12, 20))
+        tk.Frame(panel, bg=line, height=1).pack(fill="x")
+        tk.Label(panel, text="Stock  /  Accounts  /  Reports", font=("Segoe UI", 10),
+                 fg=muted, bg=paper).pack(anchor="w", pady=(16, 0))
+        for entry in fields:
+            entry.bind("<Return>", submit)
+        (fields[0] if first else secrets[0]).focus_set()
+        footer = tk.Frame(outer, bg=paper, padx=32, pady=16)
+        footer.pack(fill="x")
+        tk.Label(footer, text="CANIVRO  ·  Wholesale operations", font=("Segoe UI", 9), fg=muted, bg=paper).pack(side="left")
+        tk.Label(footer, text="Your workspace runs on this computer.", font=("Segoe UI", 9), fg=muted, bg=paper).pack(side="right")
 
     def _login_photo(self):
         if Image is None:
             return None
         candidates=[]
         data_root=Path(os.environ.get("LOCALAPPDATA",Path.home()/".local"/"share")) / "Canivro"
-        candidates.extend([data_root/"login-photo.jpg",data_root/"login-photo.png",Path(__file__).with_name("static")/"family-photo.jpg",Path(__file__).with_name("static")/"family-photo.png"])
+        candidates.extend([data_root/"login-photo.jpg",data_root/"login-photo.png",Path(__file__).with_name("static")/"family-photo.jpg",Path(__file__).with_name("static")/"family-photo.png",Path(__file__).with_name("static")/"canivro-menswear.jpg"])
         source=next((p for p in candidates if p.exists()),None)
         if source is None:
             return None
@@ -235,26 +322,56 @@ class Desktop:
             image=Image.open(source).convert("RGB")
             image=ImageEnhance.Contrast(image).enhance(.92)
             silver=Image.new("RGB",image.size,(205,211,217))
-            return Image.blend(image,silver,.22)
+            return Image.blend(image,silver,.06)
         except (OSError,ValueError):
             return None
 
     def module_home(self):
         self.clear()
-        panel=ttk.Frame(self.root,padding=36);panel.pack(fill="both",expand=True)
-        ttk.Label(panel,text="CANIVRO Wholesale",style="Heading.TLabel").pack(anchor="w",pady=(12,5))
-        ttk.Label(panel,text=f'Welcome, {self.user["username"]}. Choose your work area.').pack(anchor="w",pady=(0,35))
-        choices=ttk.Frame(panel);choices.pack(fill="both",expand=True)
-        choices.columnconfigure(0,weight=1);choices.columnconfigure(1,weight=1)
-        choices.rowconfigure(0,weight=1)
-        for column,(name,description) in enumerate((("Stock","Designs, sizes, stock movements and barcode labels"),("Accounts","Clients, invoices, payments, cheques and reports"))):
-            card=ttk.Frame(choices,padding=32,relief="solid",borderwidth=1)
-            card.grid(row=0,column=column,sticky="nsew",padx=(0,12) if column==0 else (12,0))
-            ttk.Label(card,text=name,style="Heading.TLabel").pack(anchor="w",pady=(35,12))
-            ttk.Label(card,text=description,wraplength=290).pack(anchor="w",pady=(0,28))
-            permitted=self.user["role"]=="admin" or self.user["role"]==(name.lower())
-            ttk.Button(card,text=f"Open {name}",command=lambda area=name:self.dashboard(area),state="normal" if permitted else "disabled").pack(anchor="w")
-        ttk.Button(panel,text="Sign out",command=self.safe(self.logout)).pack(anchor="e",pady=(18,0))
+        panel = ttk.Frame(self.root, padding=32)
+        panel.pack(fill="both", expand=True)
+        top = ttk.Frame(panel)
+        top.pack(fill="x", pady=(0, 32))
+        ttk.Label(top, text="CANIVRO", style="Heading.TLabel").pack(side="left")
+        ttk.Button(top, text="Sign out", command=self.safe(self.logout)).pack(side="right")
+        ttk.Label(top, text=f'{self.user["username"]}  /  {self.user["role"].title()}',
+                  foreground="#65747F").pack(side="right", padx=24)
+        ttk.Label(panel, text="Your business, at a glance.", style="Heading.TLabel").pack(anchor="w", pady=(0, 8))
+        ttk.Label(panel, text="Choose a work area. Stock and Accounts share the same local database.",
+                  foreground="#65747F").pack(anchor="w", pady=(0, 24))
+        choices = ttk.Frame(panel)
+        choices.pack(fill="both", expand=True)
+        choices.columnconfigure(0, weight=1, uniform="areas")
+        choices.columnconfigure(1, weight=1, uniform="areas")
+        choices.rowconfigure(0, weight=1)
+        areas = (
+            ("Stock", "01 / STOCK OPERATIONS", "Keep every piece accounted for.",
+             "Manage designs, sizes and colors. Record stock movements, review availability and print barcode labels.",
+             "Variants  /  Movements  /  Barcodes"),
+            ("Accounts", "02 / BUSINESS ACCOUNTS", "See where your business stands.",
+             "Manage clients and suppliers. Post invoices, record payments and review your financial reports.",
+             "Invoices  /  Payments  /  Reports"),
+        )
+        for column, (name, eyebrow, heading, description, detail) in enumerate(areas):
+            card = tk.Frame(choices, bg="white", highlightbackground="#DCE2E4", highlightthickness=1, padx=28, pady=28)
+            card.grid(row=0, column=column, sticky="nsew", padx=(0, 12) if column == 0 else (12, 0))
+            tk.Label(card, text=eyebrow, bg="white", fg="#56737F", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 24))
+            tk.Label(card, text=name, bg="white", fg="#172B3B", font=("Segoe UI", 30, "bold")).pack(anchor="w")
+            title = tk.Label(card, text=heading, bg="white", fg="#172B3B", font=("Segoe UI", 14, "bold"), justify="left", anchor="w")
+            title.pack(fill="x", pady=(12, 8))
+            copy = tk.Label(card, text=description, bg="white", fg="#65747F", font=("Segoe UI", 11), justify="left", anchor="w")
+            copy.pack(fill="x")
+            def fit(event, labels=(title, copy)):
+                for label in labels:
+                    label.configure(wraplength=max(140, event.width-56))
+            card.bind("<Configure>", fit)
+            permitted = self.user["role"] == "admin" or self.user["role"] == name.lower()
+            ttk.Button(card, text=f"Open {name}" if permitted else "Access limited to your role",
+                       style="Primary.TButton", command=lambda area=name: self.dashboard(area),
+                       state="normal" if permitted else "disabled").pack(side="bottom", fill="x", pady=(24, 0))
+            tk.Label(card, text=detail, bg="white", fg="#65747F", font=("Segoe UI", 10)).pack(side="bottom", anchor="w")
+        ttk.Label(panel, text="LOCAL WORKSPACE  ·  Your existing records and permissions apply.",
+                  foreground="#65747F").pack(anchor="w", pady=(24, 0))
 
     def dashboard(self,area):
         self.area=area

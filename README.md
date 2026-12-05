@@ -2,6 +2,10 @@
 
 **Offline Windows desktop application — Stock, Accounts, Sales & Purchases**
 
+## Desktop interface update · 0.5.4
+
+Version 0.5.4 introduces an inset photo panel, a clearer sign-in form with inline errors, a password visibility control, and redesigned Stock and Accounts entry cards. Tables and tabs share a consistent native style. Existing authentication, business records and role permissions are preserved. Download the new Windows package and extract it into a separate application folder; launching an older executable continues to show its old interface.
+
 ## Download the complete software
 
 [![Download CANIVRO for Windows 64-bit](https://img.shields.io/badge/DOWNLOAD%20CANIVRO-Windows%2064--bit-17365D?style=for-the-badge)](https://github.com/agix-1233/CANIVRO/releases/latest/download/Canivro-win-x64.zip)
@@ -29,7 +33,7 @@ The existing database location is unchanged: %LOCALAPPDATA%\\Canivro. Keep a ver
 
 The desktop preview provides stock, contacts, documents, reports, label printing, archive import, administration and backups. It is not a claim of full legacy Access parity. The original invoice margins and barcode profiles remain in the existing PDF generators. Compare printouts on the original printer at actual size. Historical journals, exchange rates, statutory reports and legacy-specific workflow parity still need reconciliation.
 
-The sign-in photo fits the available Windows panel as the window changes size. To show your family image, save the original JPG as `%LOCALAPPDATA%\Canivro\login-photo.jpg` (or a PNG as `login-photo.png`). The photo is tinted silver in the app; it is not stored in GitHub.
+The sign-in photo fits the available Windows panel as the window changes size. To show your family image, save the original JPG as `%LOCALAPPDATA%\Canivro\login-photo.jpg` (or a PNG as `login-photo.png`). The photo stays inside the sign-in editorial panel with a light silver tint; it is not stored in GitHub. If no custom photo is present, the bundled menswear image is used.
 
 Run from source using Python 3.12:
 ```
