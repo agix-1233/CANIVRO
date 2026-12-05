@@ -86,16 +86,21 @@ def main():
         initialized=db.execute("SELECT 1 FROM users WHERE active=1 AND role='admin'").fetchone()
     if not initialized:
         print("Create your Canivro administrator account.",flush=True)
-        username=input("Username: ").strip()
-        if not username or len(username)>64:
+        username=input("Username [ALI]: ").strip() or "ALI"
+        if len(username)>64:
             parser.error("Enter a username up to 64 characters.")
-        password=getpass("Password (at least 12 characters): ")
-        if password != getpass("Confirm password: "):
-            parser.error("Passwords did not match.")
-        try:
-            hashed=password_hash(password)
-        except ValueError as error:
-            parser.error(str(error))
+        while True:
+            visible=input("Show password while typing? [y/N]: ").strip().lower() == "y"
+            read=input if visible else getpass
+            try:
+                password=read("Password (at least 12 characters): ")
+                if password != read("Confirm password: "):
+                    print("Passwords did not match. Please try again.",flush=True)
+                    continue
+                hashed=password_hash(password)
+                break
+            except ValueError as error:
+                print(str(error),flush=True)
         with store.connect(write=True) as db:
             if db.execute("SELECT 1 FROM users WHERE active=1 AND role='admin'").fetchone():
                 parser.error("An administrator has already been created.")
