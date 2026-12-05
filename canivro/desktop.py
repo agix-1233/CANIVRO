@@ -17,6 +17,11 @@ from .__main__ import backup_loop
 from .db import audit
 from .operations import word, STOCK, SETTLEMENT, RETURN, COMMERCIAL
 
+try:
+    from PIL import Image, ImageEnhance, ImageOps, ImageTk
+except ImportError:  # pragma: no cover - the Windows package includes Pillow
+    Image = ImageEnhance = ImageOps = ImageTk = None
+
 CUR = ("USD", "LBP", "EUR")
 TODAY = lambda: date.today().isoformat()
 
@@ -163,18 +168,33 @@ class Desktop:
 
     def login(self):
         self.clear();first=self.svc.needs_admin()
-        panel=ttk.Frame(self.root,padding=30);panel.place(relx=.5,rely=.45,anchor="center")
-        ttk.Label(panel,text="CANIVRO",style="Heading.TLabel").pack(pady=10)
-        ttk.Label(panel,text="Create your administrator" if first else "Sign in • Offline").pack(pady=8)
+        self.root.geometry("1200x760");self.root.minsize(900,600)
+        self.root.columnconfigure(0,weight=3);self.root.columnconfigure(1,weight=2);self.root.rowconfigure(0,weight=1)
+        hero=tk.Frame(self.root,bg="#9da6b0");hero.grid(row=0,column=0,sticky="nsew")
+        hero.rowconfigure(0,weight=1);hero.columnconfigure(0,weight=1)
+        photo=self._login_photo()
+        if photo is not None:
+            self.login_photo=ImageTk.PhotoImage(photo)
+            tk.Label(hero,image=self.login_photo,bg="#9da6b0",borderwidth=0).grid(row=0,column=0,sticky="nsew")
+        else:
+            tk.Label(hero,text="CANIVRO",font=("Segoe UI",30,"bold"),fg="white",bg="#9da6b0").grid(row=0,column=0)
+        caption=tk.Frame(hero,bg="#25344a",padx=20,pady=12)
+        caption.place(relx=0,rely=1,anchor="sw",relwidth=1)
+        tk.Label(caption,text="CANIVRO",font=("Segoe UI",20,"bold"),fg="white",bg="#25344a").pack(anchor="w")
+        tk.Label(caption,text="Wholesale menswear operations  •  Offline desktop",font=("Segoe UI",10),fg="#d7dee8",bg="#25344a").pack(anchor="w")
+        panel=tk.Frame(self.root,bg="#f7f8fa",padx=46,pady=42);panel.grid(row=0,column=1,sticky="nsew")
+        panel.columnconfigure(0,weight=1)
+        tk.Label(panel,text="CANIVRO",font=("Segoe UI",22,"bold"),fg="#203957",bg="#f7f8fa").pack(anchor="w",pady=(20,34))
+        tk.Label(panel,text="Welcome back",font=("Georgia",27),fg="#162541",bg="#f7f8fa").pack(anchor="w")
+        tk.Label(panel,text="Create your administrator" if first else "Sign in to manage stock, invoices and accounts",font=("Segoe UI",10),fg="#647184",bg="#f7f8fa",wraplength=360).pack(anchor="w",pady=(7,20))
         name,pwd,confirm=tk.StringVar(value="ALI"),tk.StringVar(),tk.StringVar()
         secrets=[]
         for label,var,hidden in [("Username",name,False),("Password",pwd,True)]+([("Confirm password",confirm,True)] if first else []):
-            ttk.Label(panel,text=label).pack(anchor="w",pady=(8,2))
-            e=ttk.Entry(panel,textvariable=var,width=36,show="*" if hidden else "");e.pack(fill="x")
+            tk.Label(panel,text=label,font=("Segoe UI",10,"bold"),fg="#203957",bg="#f7f8fa").pack(anchor="w",pady=(8,3))
+            e=ttk.Entry(panel,textvariable=var,width=36,show="*" if hidden else "");e.pack(fill="x",ipady=7)
             if hidden:secrets.append(e)
-        shown=tk.BooleanVar()
-        ttk.Checkbutton(panel,text="Show password",variable=shown,command=lambda:[e.configure(show="" if shown.get() else "*") for e in secrets]).pack(anchor="w",pady=8)
-        if first:ttk.Label(panel,text="Password must have at least 12 characters.").pack()
+        shown=tk.BooleanVar();ttk.Checkbutton(panel,text="Show password",variable=shown,command=lambda:[e.configure(show="" if shown.get() else "*") for e in secrets]).pack(anchor="w",pady=8)
+        if first:tk.Label(panel,text="Password must have at least 12 characters.",font=("Segoe UI",9),fg="#647184",bg="#f7f8fa").pack(anchor="w")
         def submit(event=None):
             nonlocal first
             if first:
@@ -182,9 +202,27 @@ class Desktop:
                 self.svc.bootstrap(name.get(),pwd.get());first=False
             self.user=self.svc.request("/api/login",{"username":name.get(),"password":pwd.get()})["user"]
             pwd.set("");confirm.set("");self.dashboard()
-        ttk.Button(panel,text="Create administrator" if first else "Sign in",command=self.safe(submit)).pack(fill="x",pady=12)
+        ttk.Button(panel,text="Create administrator" if first else "Sign in",command=self.safe(submit)).pack(fill="x",pady=14,ipady=4)
         for e in secrets:e.bind("<Return>",self.safe(submit))
         secrets[0].focus_set()
+
+    def _login_photo(self):
+        if Image is None:
+            return None
+        candidates=[]
+        data_root=Path(os.environ.get("LOCALAPPDATA",Path.home()/".local"/"share")) / "Canivro"
+        candidates.extend([data_root/"login-photo.jpg",data_root/"login-photo.png",Path(__file__).with_name("static")/"family-photo.jpg",Path(__file__).with_name("static")/"family-photo.png"])
+        source=next((p for p in candidates if p.exists()),None)
+        if source is None:
+            return None
+        try:
+            image=Image.open(source).convert("RGB")
+            image=ImageOps.fit(image,(900,760),method=Image.Resampling.LANCZOS,centering=(.5,.5))
+            image=ImageEnhance.Contrast(image).enhance(.92)
+            silver=Image.new("RGB",image.size,(205,211,217))
+            return Image.blend(image,silver,.22)
+        except (OSError,ValueError):
+            return None
 
     def dashboard(self):
         self.clear()
