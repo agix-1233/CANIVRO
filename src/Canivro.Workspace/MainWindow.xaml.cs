@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Security;
 using System.IO;
 using System.Security.Principal;
 using System.Text.Json;
@@ -12,9 +14,8 @@ namespace Canivro.Workspace;
 
 public partial class MainWindow : Window
 {
-    private readonly SettingsFile _settingsFile = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Canivro", "Workspace", "workspace.json"));
+    private readonly SettingsFile _settingsFile = new(LocalJson.Location("workspace.json"));
+    private readonly string _sid;
     private LaunchSettings _settings = LaunchSettings.Empty;
     private int _photoVersion;
     private bool _busy;
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         using var identity = WindowsIdentity.GetCurrent();
+        _sid = identity.User?.Value ?? "";
         WindowsAccount.Text = identity.Name;
         SessionAccount.Text = identity.Name;
         Loaded += LoadPhotoOnStart;
@@ -39,7 +41,7 @@ public partial class MainWindow : Window
             if (currentVersion == _photoVersion)
                 ApplyPhoto(photo);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or ArgumentException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException or NotSupportedException or ArgumentException)
         {
             // A moved or invalid optional photo falls back to the built-in image.
         }
@@ -47,19 +49,77 @@ public partial class MainWindow : Window
 
     private void SignIn_Click(object sender, RoutedEventArgs e)
     {
+        WorkspacePolicy policy;
+        try
+        {
+            policy = PolicyStore.Read();
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException or JsonException)
+        {
+            ShowMessage("The workstation access policy could not be read. Ask your administrator to check it.", true);
+            return;
+        }
+
+        if (policy.Enabled)
+        {
+            var role = policy.For(_sid);
+            if (role == ModuleAccess.None)
+            {
+                ShowMessage("This Windows account has no workspace access. Ask your administrator to assign Stock or Accounts.", true);
+                return;
+            }
+
+            ShowModules(role, managed: true);
+            return;
+        }
+
         try
         {
             _settings = _settingsFile.Read();
             if (_settings.IsConfigured)
-                Show(WorkspaceView, StockButton);
+                ShowModules(ModuleAccess.Both, managed: false);
             else
                 EditSetup();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException)
         {
             _settings = LaunchSettings.Empty;
             EditSetup();
             ShowMessage("Saved shortcuts could not be read. Select the two existing shortcuts to repair setup.", true);
+        }
+    }
+
+    private void ShowModules(ModuleAccess role, bool managed)
+    {
+        var stockVisible = role.HasFlag(ModuleAccess.Stock);
+        var accountsVisible = role.HasFlag(ModuleAccess.Accounts);
+        StockButton.Visibility = stockVisible ? Visibility.Visible : Visibility.Collapsed;
+        AccountsButton.Visibility = accountsVisible ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(StockButton, accountsVisible ? 1 : 3);
+        Grid.SetColumn(AccountsButton, stockVisible ? 2 : 0);
+        Grid.SetColumnSpan(AccountsButton, stockVisible ? 1 : 3);
+        SetupButton.Visibility = managed ? Visibility.Collapsed : Visibility.Visible;
+        Show(WorkspaceView, stockVisible ? StockButton : AccountsButton);
+    }
+
+    private void Administration_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var executable = Environment.ProcessPath ?? throw new Win32Exception();
+            using var process = Process.Start(new ProcessStartInfo(executable, "--administration")
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            // The operator closed the Windows administrator prompt.
+        }
+        catch (Win32Exception)
+        {
+            ShowMessage("Windows could not open Administration. Sign in with an administrator account and try again.", true);
         }
     }
 
@@ -140,7 +200,7 @@ public partial class MainWindow : Window
             image.EndInit();
             image.Freeze();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FormatException or ArgumentException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException or FormatException or ArgumentException)
         {
             throw new InvalidDataException("The sign-in photo could not be opened. Browse for a readable JPG or PNG file.", ex);
         }
@@ -194,16 +254,27 @@ public partial class MainWindow : Window
     }
 
     private async void Stock_Click(object sender, RoutedEventArgs e)
-        => await OpenModule(_settings.Stock, "Stock", StockButton);
+        => await OpenModule(ModuleAccess.Stock, StockButton);
 
     private async void Accounts_Click(object sender, RoutedEventArgs e)
-        => await OpenModule(_settings.Accounts, "Accounts", AccountsButton);
+        => await OpenModule(ModuleAccess.Accounts, AccountsButton);
 
-    private async Task OpenModule(string path, string name, Button focus)
+    private async Task OpenModule(ModuleAccess module, Button focus)
     {
+        var name = module.ToString();
         await RunBusy($"Opening {name}…", async () =>
         {
-            await Task.Run(() => LegacyLauncher.Open(path, name));
+            await Task.Run(() =>
+            {
+                var policy = PolicyStore.Read();
+                if (!policy.For(_sid).HasFlag(module))
+                    throw new InvalidDataException($"Your Windows account is not assigned to {name}.");
+
+                var path = module == ModuleAccess.Stock
+                    ? (policy.Enabled ? policy.Stock : _settings.Stock)
+                    : (policy.Enabled ? policy.Accounts : _settings.Accounts);
+                LegacyLauncher.Open(path, name);
+            });
             ShowMessage($"Windows received the request to open {name}.");
         }, focus);
     }
@@ -231,7 +302,7 @@ public partial class MainWindow : Window
         {
             ShowMessage("Windows could not open the shortcut. Try the same shortcut from your desktop to check Access and its settings.", true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException or JsonException)
         {
             ShowMessage("The shortcut or its settings could not be accessed. Check the path and your Windows permissions.", true);
         }

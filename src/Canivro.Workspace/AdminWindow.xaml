@@ -1,0 +1,100 @@
+<Window x:Class="Canivro.Workspace.AdminWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Canivro Administration" Width="760" Height="760" MinWidth="650" MinHeight="540"
+        WindowStartupLocation="CenterScreen" Background="#F6F4EF" FontFamily="Segoe UI"
+        Foreground="{StaticResource InkBrush}">
+    <DockPanel Margin="25,19">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}" FontSize="34"
+                   Margin="0,0,0,14" Text="Administration" />
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"
+                Margin="0,12,0,0" Padding="0,10,0,0">
+            <TextBlock x:Name="Status" Style="{StaticResource Body}" AutomationProperties.LiveSetting="Polite" />
+        </Border>
+        <TabControl x:Name="AdminTabs" FontSize="14" Padding="0,0,0,0" Background="{StaticResource PaperBrush}">
+            <TabItem Header="Staff access">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="19">
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="Assign Stock, Accounts or both to existing Windows accounts on this workstation. Access keeps its own permissions." />
+                        <CheckBox x:Name="ManagedAccess" Content="Require a workspace role" FontWeight="SemiBold" Margin="0,15,0,15" />
+                        <Label Content="_Stock shortcut" Target="{Binding ElementName=StockShortcut}" />
+                        <DockPanel Margin="0,0,0,7">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Browse…" Margin="7,0,0,0"
+                                    AutomationProperties.Name="Browse for Stock shortcut" Click="PickStock_Click" />
+                            <TextBox x:Name="StockShortcut" AutomationProperties.Name="Stock shortcut path" />
+                        </DockPanel>
+                        <Label Content="_Accounts shortcut" Target="{Binding ElementName=AccountsShortcut}" />
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Browse…" Margin="7,0,0,0"
+                                    AutomationProperties.Name="Browse for Accounts shortcut" Click="PickAccounts_Click" />
+                            <TextBox x:Name="AccountsShortcut" AutomationProperties.Name="Accounts shortcut path" />
+                        </DockPanel>
+                        <DataGrid x:Name="StaffList" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single"
+                                  MinHeight="100" MaxHeight="175" SelectionChanged="StaffSelected"
+                                  GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                                  AutomationProperties.Name="Staff access assignments">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Windows account" Binding="{Binding Account}" Width="*" />
+                                <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="120" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Label Content="_Windows account" Target="{Binding ElementName=AccountInput}" Margin="0,6,0,0" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="112" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="AccountInput" AutomationProperties.Name="Windows account name" />
+                            <ComboBox Grid.Column="1" x:Name="RoleInput" Margin="8,0,0,0" Padding="6" VerticalContentAlignment="Center"
+                                      AutomationProperties.Name="Workspace role" SelectedIndex="0">
+                                <ComboBoxItem Content="Stock" />
+                                <ComboBoxItem Content="Accounts" />
+                                <ComboBoxItem Content="Both" />
+                            </ComboBox>
+                            <Button Grid.Column="2" Style="{StaticResource Secondary}" Content="Add or update"
+                                    Click="UpsertStaff_Click" Margin="8,0,0,0" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Style="{StaticResource Primary}" Content="_Save staff access" Click="SavePolicy_Click" />
+                            <Button Style="{StaticResource Secondary}" Content="Remove selected" Click="RemoveStaff_Click" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Backups">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="19">
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="Schedule this on the main computer that hosts the Access data. Keep the backup operator signed in at backup time. A locked Windows session is fine." />
+                        <Label Content="_Access databases" Target="{Binding ElementName=BackupFiles}" Margin="0,13,0,0" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Browse…" Margin="7,0,0,0"
+                                    VerticalAlignment="Top" AutomationProperties.Name="Browse for Access databases" Click="PickDatabases_Click" />
+                            <TextBox x:Name="BackupFiles" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxHeight="130"
+                                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.Name="Database paths, one per line" />
+                        </DockPanel>
+                        <Label Content="Backup _folder" Target="{Binding ElementName=BackupFolder}" Margin="0,7,0,0" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Browse…" Margin="7,0,0,0"
+                                    AutomationProperties.Name="Browse for backup folder" Click="PickBackupFolder_Click" />
+                            <TextBox x:Name="BackupFolder" AutomationProperties.Name="Backup folder path" />
+                        </DockPanel>
+                        <Label Content="_Daily time on this computer (HH:mm)" Target="{Binding ElementName=BackupTime}" Margin="0,7,0,0" />
+                        <TextBox x:Name="BackupTime" Text="23:00" Width="100" HorizontalAlignment="Left"
+                                 AutomationProperties.Name="Daily backup time" />
+                        <WrapPanel Margin="0,16,0,13">
+                            <Button Style="{StaticResource Primary}" Click="SaveSchedule_Click" Content="Save daily schedule" Margin="0,0,8,8" />
+                            <Button Style="{StaticResource Secondary}" Click="RunBackup_Click" Content="Back up now" Margin="0,0,8,8" />
+                            <Button Style="{StaticResource Secondary}" Click="DisableSchedule_Click" Content="Pause daily schedule" Margin="0,0,0,8" />
+                        </WrapPanel>
+                        <TextBlock x:Name="BackupSummary" Style="{StaticResource Body}" />
+                        <TextBlock x:Name="BackupLocation" Style="{StaticResource Body}" Margin="0,5,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

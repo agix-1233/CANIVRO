@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Canivro.Workspace/Backups.cs" />
+    <Compile Include="../../src/Canivro.Workspace/BackupSchedule.cs" />
+    <Compile Include="../../src/Canivro.Workspace/LaunchSettings.cs" />
+    <Compile Include="../../src/Canivro.Workspace/LocalJson.cs" />
+    <Compile Include="../../src/Canivro.Workspace/WorkspacePolicy.cs" />
+  </ItemGroup>
+</Project>

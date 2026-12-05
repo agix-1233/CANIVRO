@@ -1,6 +1,6 @@
 # Canivro Workspace
 
-A Windows workspace for the existing Canivro Stock and Accounts applications. Version 0.1 uses the operator’s signed-in Windows account and launches the original Windows shortcuts. Microsoft Access continues to handle inventory, sales, accounting, accounts and printing.
+A Windows workspace for the existing Canivro Stock and Accounts applications. The workspace uses the operator’s signed-in Windows account and launches the original Windows shortcuts. Microsoft Access continues to handle inventory, sales, accounting, accounts and printing.
 
 ## Open the workspace
 
@@ -19,6 +19,8 @@ Configure each workstation with its existing network-ready Stock and Accounts sh
 - [Archive findings and workflow checks](docs/access-baseline.md)
 - [Saved barcode margins and physical print checks](docs/barcode-printing.md)
 - [Workstation rollout and workflow acceptance](docs/rollout-and-parity.md)
+- [Legacy reports, sections and categories](docs/legacy-object-map.md)
+- [Staff access and automatic backups](docs/administration-and-backups.md)
 
 ## Work on the source
 
@@ -27,6 +29,7 @@ Use the .NET 10 SDK. Restore and build from the repository root.
 ```powershell
 dotnet build src/Canivro.Workspace/Canivro.Workspace.csproj -c Release
 dotnet run --project src/Canivro.Workspace
+dotnet run --project tests/Canivro.Workspace.Checks -c Release
 ```
 
 Build a portable package for one Windows architecture with:

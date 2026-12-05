@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Text.Json;
 
 namespace Canivro.Workspace;
 
@@ -12,39 +11,15 @@ internal sealed record LaunchSettings(string Stock, string Accounts, string? Pho
 
 internal sealed class SettingsFile(string path)
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-
     public LaunchSettings Read()
     {
-        if (!File.Exists(path))
-            return LaunchSettings.Empty;
-
-        using var stream = File.OpenRead(path);
-        var settings = JsonSerializer.Deserialize<LaunchSettings>(stream, JsonOptions)
-            ?? throw new InvalidDataException("The workspace settings could not be read.");
-
-        return new LaunchSettings(settings.Stock ?? "", settings.Accounts ?? "", settings.Photo);
+        var settings = LocalJson.Read<LaunchSettings>(path);
+        return settings is null
+            ? LaunchSettings.Empty
+            : new LaunchSettings(settings.Stock ?? "", settings.Accounts ?? "", settings.Photo);
     }
 
-    public void Write(LaunchSettings settings)
-    {
-        var directory = Path.GetDirectoryName(path)!;
-        Directory.CreateDirectory(directory);
-
-        // Write in the same directory so readers see either the previous or the new file.
-        var tempPath = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
-        try
-        {
-            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write))
-                JsonSerializer.Serialize(stream, settings, JsonOptions);
-
-            File.Move(tempPath, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(tempPath);
-        }
-    }
+    public void Write(LaunchSettings settings) => LocalJson.Write(path, settings);
 }
 
 internal static class LegacyLauncher

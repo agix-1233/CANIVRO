@@ -24,6 +24,13 @@ jobs:
         run: |
           dotnet publish src/Canivro.Workspace/Canivro.Workspace.csproj -c Release -r ${{ matrix.target }} --self-contained true -o dist/app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify roles and packaged backup on Windows
+        if: matrix.target == 'win-x64'
+        shell: pwsh
+        run: dotnet run --configuration Release --project tests/Canivro.Workspace.Checks -- --windows-integration dist/app/Canivro.Workspace.exe
+      - name: Create archive
+        shell: pwsh
+        run: |
           Copy-Item README.md dist/app
           Copy-Item docs dist/app/docs -Recurse
           Compress-Archive -Path dist/app/* -DestinationPath dist/Canivro-Workspace-${{ matrix.target }}.zip

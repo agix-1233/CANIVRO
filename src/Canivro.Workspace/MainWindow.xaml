@@ -4,99 +4,7 @@
         Title="Canivro Workspace" Width="1080" Height="710" MinWidth="680" MinHeight="540"
         WindowStartupLocation="CenterScreen" Background="#F6F4EF"
         FontFamily="Segoe UI" Foreground="#1B2A44" UseLayoutRounding="True">
-    <Window.Resources>
-        <SolidColorBrush x:Key="InkBrush" Color="#1B2A44" />
-        <SolidColorBrush x:Key="MutedBrush" Color="#4E5A6C" />
-        <SolidColorBrush x:Key="LineBrush" Color="#DDDCD5" />
-        <SolidColorBrush x:Key="PaperBrush" Color="#FCFBF8" />
-        <SolidColorBrush x:Key="ErrorBrush" Color="#972B27" />
 
-        <Style x:Key="FocusOutline" TargetType="Control">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate>
-                        <Rectangle Margin="-4" RadiusX="5" RadiusY="5" StrokeThickness="2"
-                                   Stroke="#4666AC" StrokeDashArray="2 2" />
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="ButtonBase" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="MinHeight" Value="40" />
-            <Setter Property="Padding" Value="16,10" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusOutline}" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                Padding="{TemplateBinding Padding}" CornerRadius="4">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              RecognizesAccessKey="True" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface" Property="Opacity" Value="0.82" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface" Property="Opacity" Value="0.66" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Surface" Property="Opacity" Value="0.55" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
-            <Setter Property="Background" Value="{StaticResource InkBrush}" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-        <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
-            <Setter Property="Background" Value="{StaticResource PaperBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-        </Style>
-        <Style x:Key="ModuleCard" TargetType="Button" BasedOn="{StaticResource Secondary}">
-            <Setter Property="Padding" Value="24,23" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="MinHeight" Value="202" />
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="9,6" />
-            <Setter Property="MinHeight" Value="40" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="FontSize" Value="14" />
-        </Style>
-        <Style x:Key="Heading" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Georgia" />
-            <Setter Property="FontSize" Value="44" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-        </Style>
-        <Style x:Key="Body" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="LineHeight" Value="23" />
-        </Style>
-    </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -114,12 +22,16 @@
                     <Border Width="1" Height="27" Background="{StaticResource LineBrush}" Margin="18,0" />
                     <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Text="Workspace" />
                 </StackPanel>
-                <StackPanel x:Name="SessionControls" Visibility="Collapsed" Orientation="Horizontal"
+                <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="AdminButton" Style="{StaticResource Secondary}" Content="Administration"
+                            Padding="12,6" MinHeight="33" Click="Administration_Click" />
+                    <StackPanel x:Name="SessionControls" Visibility="Collapsed" Orientation="Horizontal" Margin="9,0,0,0">
                     <TextBlock x:Name="SessionAccount" Foreground="{StaticResource MutedBrush}" FontSize="13"
                                VerticalAlignment="Center" MaxWidth="190" TextTrimming="CharacterEllipsis" Margin="0,0,15,0" />
                     <Button Style="{StaticResource Secondary}" Content="Sign out" Padding="12,6" MinHeight="33"
                             Click="SignOut_Click" />
+                    </StackPanel>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -226,7 +138,7 @@
                         </Grid>
                     </Button>
                 </Grid>
-                <Button Style="{StaticResource Secondary}" Content="Workstation setup" Click="Setup_Click"
+                <Button x:Name="SetupButton" Style="{StaticResource Secondary}" Content="Workstation setup" Click="Setup_Click"
                         HorizontalAlignment="Left" Margin="0,22,0,0" />
             </StackPanel>
         </ScrollViewer>
