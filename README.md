@@ -18,6 +18,7 @@ Configure each workstation with its existing network-ready Stock and Accounts sh
 
 - [Archive findings and workflow checks](docs/access-baseline.md)
 - [Saved barcode margins and physical print checks](docs/barcode-printing.md)
+- [Workstation rollout and workflow acceptance](docs/rollout-and-parity.md)
 
 ## Work on the source
 
@@ -34,6 +35,6 @@ Build a portable package for one Windows architecture with:
 dotnet publish src/Canivro.Workspace/Canivro.Workspace.csproj -c Release -r win-x64 --self-contained true -o dist/win-x64
 ```
 
-GitHub Actions builds the Windows packages on pull requests and changes to `main`. A version tag such as `v0.1.0` creates a release with ZIPs for x64, Arm64 and x86. Download a numbered build from **Releases** and retain the ZIP used for each workstation trial. Keep real Access files, workstation shortcuts, license information, printer exports containing internal hostnames, and family photos outside the repository.
+GitHub Actions builds the Windows packages on pull requests and changes to `main`. Increase `Version` in the project file to publish a new release from `main`. Releases include ZIPs for x64, Arm64 and x86. Download a numbered build from **Releases** and retain the ZIP used for each workstation trial. Keep real Access files, workstation shortcuts, license information, printer exports containing internal hostnames, and family photos outside the repository.
 
 Canivro provided its logo reference. The bundled monogram and sign-in photo come from the company's website. [Canivro](https://canivro.com/)
